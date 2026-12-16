@@ -23,9 +23,9 @@ Method: static inspection of APK ZIP structure, binary AndroidManifest.xml, DEX/
 - Resource strings explicitly identify the product as UniTV and include Movies, Series, search by movie/series/director/actor, watchlist, continue watching, downloads, playback options and Live/channel wording.
 - Includes native IJK player libraries: `libijkplayer.so`, `libijkffmpeg.so`, `libijksdl.so` for arm64-v8a and armeabi-v7a.
 - Manifest application entry is a SecNeo wrapper (`com.secneo.apkwrapper.AW`), so this is not a clean source project.
-- Some endpoint templates use runtime placeholders. Static strings do not expose a stable, documented base URL or a usable catalog API contract.
+- DEX string tables expose internal operation names for home/recommendations, content/name search, genre filters, columns/program details, people and favorites. Playback/auth-related names also appear, alongside server-discovery operations. Some URL templates contain runtime placeholders, and the app references server-load-balancing configuration. Static strings do not expose a stable, documented third-party base URL or a usable public catalog API contract.
 
-Assessment: this is the clearest reference for the UniTV product structure and TV-oriented interaction model. CART3R can independently implement the broad experience (dark streaming layout, content rails, navigation, VOD/search/watchlist/download areas and TV focus behavior). It cannot simply merge this protected APK's code or native binaries.
+Assessment: this is the clearest reference for the UniTV product structure and TV-oriented interaction model. CART3R can independently implement the broad experience (dark streaming layout, content rails, navigation, VOD/search/watchlist/download areas and TV focus behavior). The names of internal API operations are useful for understanding product capabilities, but they are not a public API specification and do not provide the dynamic host, account session, request signing, response schemas or authorization required to consume the service. CART3R does not replay private app sessions or bypass its protections.
 
 ### 2) `Unitv_v4.14.1_1123_15_07_official.apk` — filename/package mismatch
 
@@ -48,7 +48,7 @@ Assessment: do not use this APK as the UniTV styling or data reference. It can b
 - Declares activities including `ShortTkActivity`, video detail, video search, history, downloads and channel/category screens.
 - Resource strings include Movie, TV Series, episodes, movie search, downloads and TV casting. The APK therefore appears to combine short-form/video features with movie/series wording; static metadata alone cannot establish its exact catalog scope.
 - Contains ExoPlayer-related classes.
-- Static strings contain the host `filmbr.i2s1n.com` and an error-image host `filmbr.j9w4.com`. This does not reveal a supported API schema, authentication contract, terms of access or playback authorization.
+- Static strings contain `https://filmbr.i2s1n.com/` and an error-image host `https://filmbr.j9w4.com/error.png`. No documented catalog route or stable JSON schema was identifiable in the inspected strings. The package also includes protected HLS-related native components. The host by itself does not reveal a supported API schema, authentication contract, access authorization or playback entitlement.
 - Includes a Jiagu/protection native library (`libjiagu_sdk_pp_hlsProtected.so`) and protected HLS-related library names, limiting ordinary static inspection.
 - Manifest declares broad permissions including phone state, camera, microphone, overlays, package installation, log access, APN settings and external storage. These are not copied into CART3R.
 
@@ -70,3 +70,11 @@ The resource names and strings support these product areas: Home, Movies, Series
 ## What static inspection cannot prove
 
 This review does not show the running UI, live network requests, server responses, account flows, entitlements, content rights or playback behavior. The APK resources are compiled and the protected application wrappers prevent treating the packages as original source trees. A provider API contract and permission to integrate it are still needed before connecting real catalog and playback data.
+
+
+## Practical source conclusion
+
+- **Catalog metadata connected in CART3R:** Cinemeta, using its public catalog and metadata resources. See `docs/DATA-PROVIDER-INTEGRATION.md`.
+- **UniTV internal service:** operation names are visible, but the actual service is dynamically resolved and session-dependent. There is no public third-party API contract to implement from these APK bytes alone.
+- **FilmBR service:** a host is visible, but a host is not an API schema. No documented public catalog API was found.
+- **Playback:** no authorized stream source was identified in either sample. CART3R deliberately does not synthesize stream URLs, reuse extracted sessions, or defeat DRM.

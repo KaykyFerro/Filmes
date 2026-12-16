@@ -25,5 +25,11 @@ kotlin {
 compose.desktop {
     application {
         mainClass = "com.cart3r.desktop.MainKt"
+
+        nativeDistributions {
+            targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi)
+            packageName = "CART3R"
+            packageVersion = "0.2.0"
+        }
     }
 }

@@ -14,4 +14,5 @@ sourceSets {
 dependencies {
     implementation(project(":core:domain"))
     testImplementation(kotlin("test"))
+    testImplementation(libs.kotlinx.coroutines.core)
 }

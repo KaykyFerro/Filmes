@@ -10,6 +10,7 @@ import com.cart3r.domain.model.MediaType
 import com.cart3r.domain.repository.MediaRepository
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.URLEncoder
@@ -67,19 +68,38 @@ class CinemetaMediaRepository(
     }
 
     override suspend fun getById(id: MediaId): Media? = withContext(Dispatchers.IO) {
+        if (!id.value.matches(Regex("^tt[0-9]+$"))) return@withContext null
         val safeId = encodePathSegment(id.value)
         val movie = fetchMeta("movie", safeId)
         movie ?: fetchMeta("series", safeId)
     }
 
     private fun loadBothTypes(fetch: (String) -> List<Media>): List<Media> {
-        val movieResult = runCatching { fetch("movie") }
-        val seriesResult = runCatching { fetch("series") }
-        if (movieResult.isFailure && seriesResult.isFailure) {
-            throw movieResult.exceptionOrNull() ?: seriesResult.exceptionOrNull()!!
+        var movieItems: List<Media>? = null
+        var seriesItems: List<Media>? = null
+        var firstFailure: Throwable? = null
+
+        try {
+            movieItems = fetch("movie")
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            firstFailure = error
         }
-        return (movieResult.getOrDefault(emptyList()) + seriesResult.getOrDefault(emptyList()))
-            .distinctBy { it.id.value }
+
+        try {
+            seriesItems = fetch("series")
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            if (firstFailure == null) firstFailure = error
+        }
+
+        if (movieItems == null && seriesItems == null) {
+            throw firstFailure ?: IllegalStateException("Both catalog requests failed")
+        }
+
+        return (movieItems.orEmpty() + seriesItems.orEmpty()).distinctBy { it.id.value }
     }
 
     private fun fetchCatalog(

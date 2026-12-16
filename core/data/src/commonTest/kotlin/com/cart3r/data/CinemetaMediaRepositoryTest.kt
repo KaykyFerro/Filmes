@@ -143,7 +143,7 @@ class CinemetaMediaRepositoryTest {
     fun metadataMapsCreditsRatingAndEpisodes() = runBlocking {
         val transport = FakeTransport(
             "meta/series/tt909.json" to json(
-                """{"meta":{"id":"tt909","type":"series","name":"Série completa","imdbRating":"8.7","director":["Diretor A"],"cast":["Ator A","Atriz B"],"runtime":"45 min","country":"BR","videos":[{"id":"tt909:1:1","title":"Episódio 1","season":1,"number":1,"released":"2024-01-01","overview":"Resumo do episódio","thumbnail":"https://img/ep.jpg"}]}}"""
+                """{"meta":{"id":"tt909","type":"series","name":"Série completa","imdbRating":"8.7","director":["Diretor A"],"cast":["Ator A","Atriz B"],"runtime":"45 min","country":"BR","videos":[{"id":"tt909:1:1","title":"Episódio 1","season":1,"episode":1,"released":"2024-01-01","overview":"Resumo do episódio","thumbnail":"https://img/ep.jpg"}]}}"""
             )
         )
 

@@ -19,7 +19,15 @@ O adaptador encontra-se em `core/data/.../CinemetaMediaRepository.kt`. O transpo
 - identifica status HTTP sem expor o corpo de erro;
 - recebe JSON e converte para o modelo Domain.
 
-Metadados normalizados: ID, título, tipo, sinopse, URL do pôster, imagem de fundo, ano e gêneros.
+Metadados normalizados: ID IMDb, título, tipo, sinopse, URL do pôster, imagem de fundo, ano, gêneros, nota IMDb, diretores, elenco, duração e país. Quando o objeto de série contém `videos`, os episódios também são mapeados com ID, temporada, número, título, data, resumo e miniatura.
+
+Catálogos declarados no manifesto e suportados pelo adaptador:
+- `top`: populares;
+- `year`: lançamentos por ano (o parâmetro `genre` do provedor representa o ano neste catálogo);
+- `imdbRating`: mais bem avaliados;
+- extras `search`, `genre` e `skip` para pesquisa, filtro e paginação.
+
+O Android e o Desktop expõem os filtros populares, lançamentos, avaliação e gêneros. O contrato de dados também aceita deslocamento `skip` para carregar páginas adicionais.
 
 **Limitação:** Cinemeta não declara o recurso `stream` no manifesto atual. Esta integração não fornece reprodução de vídeo, links HLS/DASH, nem acesso a catálogos de provedores fechados.
 

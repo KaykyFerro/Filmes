@@ -12,6 +12,7 @@ import com.google.gson.JsonObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
 import java.nio.charset.StandardCharsets
 
 /**
@@ -23,6 +24,11 @@ import java.nio.charset.StandardCharsets
 class CinemetaMediaRepository(
     private val transport: JsonTransport = UrlConnectionJsonTransport(BASE_URL)
 ) : MediaRepository {
+
+    private data class CacheEntry<T>(val expiresAt: Long, val value: T)
+
+    private val catalogCache = ConcurrentHashMap<String, CacheEntry<List<Media>>>()
+    private val metaCache = ConcurrentHashMap<String, CacheEntry<Media?>>()
 
     override suspend fun getFeatured(): List<Media> = withContext(Dispatchers.IO) {
         loadBothTypes { type -> fetchCatalog(type, null) }
@@ -69,21 +75,37 @@ class CinemetaMediaRepository(
             append(".json")
         }
 
+        catalogCache[path]?.let { cached ->
+            if (System.currentTimeMillis() < cached.expiresAt) return cached.value
+        }
+
         val root = transport.get(path)
         val metas = root.getAsJsonArray("metas") ?: return emptyList()
-        return metas.mapNotNull { element ->
+        val result = metas.mapNotNull { element ->
             if (!element.isJsonObject) null else element.asJsonObject.toMedia(type)
         }
+        if (catalogCache.size > MAX_CACHED_CATALOGS) catalogCache.clear()
+        catalogCache[path] = CacheEntry(System.currentTimeMillis() + CATALOG_CACHE_MS, result)
+        return result
     }
 
     private fun fetchMeta(type: String, encodedId: String): Media? {
-        return try {
-            val root = transport.get("meta/$type/$encodedId.json")
-            val meta = root.getAsJsonObject("meta") ?: return null
-            meta.toMedia(type)
+        val path = "meta/$type/$encodedId.json"
+        metaCache[path]?.let { cached ->
+            if (System.currentTimeMillis() < cached.expiresAt) return cached.value
+        }
+
+        val result = try {
+            val root = transport.get(path)
+            val meta = root.getAsJsonObject("meta")
+            meta?.toMedia(type)
         } catch (error: ProviderHttpException) {
             if (error.statusCode == 404 || error.statusCode == 400) null else throw error
         }
+
+        if (metaCache.size > MAX_CACHED_DETAILS) metaCache.clear()
+        metaCache[path] = CacheEntry(System.currentTimeMillis() + DETAIL_CACHE_MS, result)
+        return result
     }
 
     private fun JsonObject.toMedia(fallbackType: String): Media? {
@@ -130,5 +152,9 @@ class CinemetaMediaRepository(
 
     companion object {
         const val BASE_URL = "https://v3-cinemeta.strem.io"
+        private const val CATALOG_CACHE_MS = 2 * 60 * 1000L
+        private const val DETAIL_CACHE_MS = 20 * 60 * 1000L
+        private const val MAX_CACHED_CATALOGS = 128
+        private const val MAX_CACHED_DETAILS = 512
     }
 }

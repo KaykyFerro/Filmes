@@ -19,6 +19,8 @@ O adaptador `CinemetaMediaRepository` já consulta o catálogo público do Cinem
 - Busca remota por título.
 - Metadados detalhados por ID.
 - Sinopse, ano, gêneros, pôster e imagem de fundo.
+- Nota IMDb, direção, elenco, duração, país e episódios quando fornecidos pelo catálogo.
+- Filtros de populares, lançamentos, avaliação e gênero.
 - Normalização para o modelo interno `Media`.
 
 O aplicativo Android Mobile/TV e o Desktop já usam essa fonte em vez do repositório demonstrativo. As consultas são feitas por HTTPS, com limites de timeout e tamanho de resposta. O catálogo é metadado, não fonte de reprodução.

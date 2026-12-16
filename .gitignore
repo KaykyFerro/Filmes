@@ -1,0 +1,21 @@
+# Gradle and IDE
+.gradle/
+**/build/
+.idea/
+*.iml
+local.properties
+
+# Release/signing secrets
+*.jks
+*.keystore
+keystore.properties
+secrets.properties
+
+# Generated packages and temporary dumps
+*.apk
+*.aab
+*.apks
+*.dex
+*.odex
+*.vdex
+*.hprof

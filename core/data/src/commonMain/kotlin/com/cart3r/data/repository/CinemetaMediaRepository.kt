@@ -5,6 +5,7 @@ import com.cart3r.data.http.ProviderHttpException
 import com.cart3r.data.http.UrlConnectionJsonTransport
 import com.cart3r.domain.model.CatalogKind
 import com.cart3r.domain.model.Media
+import com.cart3r.domain.model.MediaEpisode
 import com.cart3r.domain.model.MediaId
 import com.cart3r.domain.model.MediaType
 import com.cart3r.domain.repository.MediaRepository
@@ -190,6 +191,28 @@ class CinemetaMediaRepository(
             ?.mapNotNull { if (it.isJsonPrimitive) it.asString else null }
             .orEmpty()
 
+        val episodes = get("videos")
+            ?.takeIf { it.isJsonArray }
+            ?.asJsonArray
+            ?.mapNotNull { element ->
+                if (!element.isJsonObject) return@mapNotNull null
+                val video = element.asJsonObject
+                val episodeId = video.stringValue("id") ?: return@mapNotNull null
+                val episodeTitle = video.stringValue("title")
+                    ?: video.stringValue("name")
+                    ?: return@mapNotNull null
+                MediaEpisode(
+                    id = episodeId,
+                    title = episodeTitle,
+                    season = video.intValue("season"),
+                    number = video.intValue("number"),
+                    released = video.stringValue("released"),
+                    synopsis = video.stringValue("overview") ?: video.stringValue("description"),
+                    thumbnailUrl = video.stringValue("thumbnail")
+                )
+            }
+            .orEmpty()
+
         return Media(
             id = MediaId(id),
             title = title,
@@ -198,13 +221,34 @@ class CinemetaMediaRepository(
             posterUrl = stringValue("poster"),
             backdropUrl = stringValue("background"),
             releaseYear = year,
-            genres = genres
+            genres = genres,
+            rating = stringValue("imdbRating")?.toDoubleOrNull(),
+            directors = stringList("director"),
+            cast = stringList("cast"),
+            runtime = stringValue("runtime"),
+            country = stringValue("country"),
+            episodes = episodes
         )
     }
 
     private fun JsonObject.stringValue(name: String): String? {
         val value: JsonElement = get(name) ?: return null
         return if (value.isJsonNull || !value.isJsonPrimitive) null else value.asString
+    }
+
+    private fun JsonObject.stringList(name: String): List<String> =
+        get(name)
+            ?.takeIf { it.isJsonArray }
+            ?.asJsonArray
+            ?.mapNotNull { element ->
+                if (element.isJsonPrimitive && !element.isJsonNull) element.asString else null
+            }
+            .orEmpty()
+
+    private fun JsonObject.intValue(name: String): Int? {
+        val value = get(name) ?: return null
+        if (value.isJsonNull || !value.isJsonPrimitive) return null
+        return runCatching { value.asInt }.getOrNull()
     }
 
     private fun encodePathSegment(value: String): String =

@@ -39,12 +39,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.cart3r.data.repository.DemoMediaRepository
+import coil.compose.AsyncImage
+import com.cart3r.data.repository.CinemetaMediaRepository
 import com.cart3r.domain.model.Media
 import com.cart3r.domain.model.MediaType
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,25 +72,59 @@ private val Cart3rColors = darkColorScheme(
 
 @Composable
 private fun Cart3rApp(isTv: Boolean) {
-    val repository = remember { DemoMediaRepository() }
+    val repository = remember { CinemetaMediaRepository() }
     var catalog by remember { mutableStateOf<List<Media>>(emptyList()) }
     var activeTab by rememberSaveable { mutableStateOf("Início") }
     var query by rememberSaveable { mutableStateOf("") }
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
     var selectedMedia by remember { mutableStateOf<Media?>(null) }
+    var detailedMedia by remember { mutableStateOf<Media?>(null) }
+    var isLoadingDetails by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        catalog = repository.getFeatured()
+    LaunchedEffect(query, activeTab) {
+        if (activeTab == "Minha lista") {
+            catalog = emptyList()
+            errorMessage = null
+            isLoading = false
+            return@LaunchedEffect
+        }
+
+        if (query.isNotBlank()) delay(350)
+        isLoading = true
+        errorMessage = null
+        try {
+            val type = when (activeTab) {
+                "Filmes" -> MediaType.MOVIE
+                "Séries" -> MediaType.SERIES
+                else -> null
+            }
+            catalog = if (query.isBlank()) {
+                repository.getFeatured().let { items ->
+                    if (type == null) items else items.filter { it.type == type }
+                }
+            } else {
+                repository.search(query, type)
+            }
+        } catch (error: Exception) {
+            errorMessage = error.message ?: "Não foi possível carregar o catálogo."
+            catalog = emptyList()
+        } finally {
+            isLoading = false
+        }
     }
 
-    val visibleCatalog = catalog.filter { media ->
-        val matchesQuery = query.isBlank() || media.title.contains(query.trim(), ignoreCase = true)
-        val matchesTab = when (activeTab) {
-            "Filmes" -> media.type == MediaType.MOVIE
-            "Séries" -> media.type == MediaType.SERIES
-            "Minha lista" -> false
-            else -> true
+    LaunchedEffect(selectedMedia?.id?.value) {
+        val selected = selectedMedia ?: return@LaunchedEffect
+        detailedMedia = selected
+        isLoadingDetails = true
+        try {
+            detailedMedia = repository.getById(selected.id) ?: selected
+        } catch (_: Exception) {
+            detailedMedia = selected
+        } finally {
+            isLoadingDetails = false
         }
-        matchesQuery && matchesTab
     }
 
     MaterialTheme(colorScheme = Cart3rColors) {
@@ -95,33 +134,38 @@ private fun Cart3rApp(isTv: Boolean) {
         ) {
             if (isTv) {
                 TvHome(
-                    catalog = visibleCatalog,
+                    catalog = catalog,
                     query = query,
                     onQueryChange = { query = it },
                     activeTab = activeTab,
                     onTabChange = { activeTab = it },
+                    statusMessage = statusMessage(isLoading, errorMessage, activeTab),
                     onMediaClick = { selectedMedia = it }
                 )
             } else {
                 MobileHome(
-                    catalog = visibleCatalog,
+                    catalog = catalog,
                     query = query,
                     onQueryChange = { query = it },
                     activeTab = activeTab,
                     onTabChange = { activeTab = it },
+                    statusMessage = statusMessage(isLoading, errorMessage, activeTab),
                     onMediaClick = { selectedMedia = it }
                 )
             }
 
-            selectedMedia?.let { media ->
+            val details = detailedMedia
+            if (selectedMedia != null && details != null) {
                 AlertDialog(
                     onDismissRequest = { selectedMedia = null },
-                    title = { Text(media.title) },
+                    title = { Text(details.title) },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("${media.type} • ${media.releaseYear ?: "Ano não informado"}")
-                            Text(media.synopsis)
-                            Text("Fonte de reprodução ainda não conectada.")
+                            Text("${details.type} • ${details.releaseYear ?: "Ano não informado"}")
+                            if (details.genres.isNotEmpty()) Text(details.genres.joinToString(" • "))
+                            Text(details.synopsis.ifBlank { "Sem sinopse disponível." })
+                            if (isLoadingDetails) Text("Atualizando detalhes…")
+                            Text("Metadados fornecidos pela Cinemeta. Este catálogo não fornece vídeo para reprodução.")
                         }
                     },
                     confirmButton = {
@@ -135,6 +179,13 @@ private fun Cart3rApp(isTv: Boolean) {
     }
 }
 
+private fun statusMessage(isLoading: Boolean, error: String?, tab: String): String? = when {
+    isLoading -> "Carregando catálogo online…"
+    error != null -> "Falha ao consultar Cinemeta: $error"
+    tab == "Minha lista" -> "Favoritos locais ainda não foram habilitados."
+    else -> null
+}
+
 @Composable
 private fun MobileHome(
     catalog: List<Media>,
@@ -142,6 +193,7 @@ private fun MobileHome(
     onQueryChange: (String) -> Unit,
     activeTab: String,
     onTabChange: (String) -> Unit,
+    statusMessage: String?,
     onMediaClick: (Media) -> Unit
 ) {
     val tabs = listOf("Início", "Filmes", "Séries", "Minha lista")
@@ -158,7 +210,7 @@ private fun MobileHome(
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Black
             )
-            Text("Seu catálogo, em um só lugar", color = Color(0xFFABB6C7))
+            Text("Filmes e séries • catálogo Cinemeta", color = Color(0xFFABB6C7))
             OutlinedTextField(
                 value = query,
                 onValueChange = onQueryChange,
@@ -185,10 +237,14 @@ private fun MobileHome(
             }
             item {
                 Column(Modifier.padding(horizontal = 18.dp)) {
-                    Text("Destaques", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(8.dp))
                     Text(
-                        "Interface inicial. O catálogo demonstrativo será substituído por fontes autorizadas.",
+                        if (activeTab == "Início") "Destaques" else activeTab,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        statusMessage ?: "Resultados do catálogo público",
                         color = Color(0xFFABB6C7),
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -197,11 +253,10 @@ private fun MobileHome(
             items(catalog, key = { it.id.value }) { media ->
                 MediaRowCard(media = media, onClick = { onMediaClick(media) })
             }
-            if (catalog.isEmpty()) {
+            if (catalog.isEmpty() && statusMessage == null) {
                 item {
                     Text(
-                        if (activeTab == "Minha lista") "Sua lista está vazia."
-                        else "Nenhum resultado encontrado.",
+                        "Nenhum resultado encontrado.",
                         modifier = Modifier.padding(horizontal = 18.dp),
                         color = Color(0xFFABB6C7)
                     )
@@ -209,7 +264,7 @@ private fun MobileHome(
             }
         }
 
-        NavigationBar(containerColor = Color(0xFF111722)) {
+        NavigationBar(containerColor = Color(0xFF0D1727)) {
             tabs.forEach { tab ->
                 NavigationBarItem(
                     selected = activeTab == tab,
@@ -229,6 +284,7 @@ private fun TvHome(
     onQueryChange: (String) -> Unit,
     activeTab: String,
     onTabChange: (String) -> Unit,
+    statusMessage: String?,
     onMediaClick: (Media) -> Unit
 ) {
     val tabs = listOf("Início", "Filmes", "Séries", "Minha lista")
@@ -242,7 +298,7 @@ private fun TvHome(
             Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text("CART3R", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
-                    Text("Experiência Android TV", color = Color(0xFFABB6C7))
+                    Text("Catálogo online • Android TV", color = Color(0xFFABB6C7))
                 }
                 OutlinedTextField(
                     value = query,
@@ -261,12 +317,19 @@ private fun TvHome(
             }
         }
         item {
-            Text("Continue explorando", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    if (activeTab == "Início") "Continue explorando" else activeTab,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                statusMessage?.let { Text(it, color = Color(0xFFABB6C7)) }
+            }
         }
         items(catalog, key = { it.id.value }) { media ->
             TvMediaCard(media = media, onClick = { onMediaClick(media) })
         }
-        if (catalog.isEmpty()) {
+        if (catalog.isEmpty() && statusMessage == null) {
             item { Text("Nenhum item nesta seção.", color = Color(0xFFABB6C7)) }
         }
     }
@@ -285,7 +348,7 @@ private fun MediaRowCard(media: Media, onClick: () -> Unit) {
             modifier = Modifier.padding(14.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            PosterPlaceholder(media = media, width = 104.dp, height = 142.dp)
+            Poster(media = media, width = 104.dp, height = 142.dp)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(media.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("${media.type} • ${media.releaseYear ?: "Ano não informado"}", color = Color(0xFFABB6C7))
@@ -308,11 +371,11 @@ private fun TvMediaCard(media: Media, onClick: () -> Unit) {
             modifier = Modifier.padding(18.dp),
             horizontalArrangement = Arrangement.spacedBy(22.dp)
         ) {
-            PosterPlaceholder(media = media, width = 150.dp, height = 190.dp)
+            Poster(media = media, width = 150.dp, height = 190.dp)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(media.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text("${media.type} • ${media.releaseYear ?: "Ano não informado"}", color = Color(0xFFABB6C7))
-                Text(media.synopsis, style = MaterialTheme.typography.bodyLarge)
+                Text(media.synopsis, style = MaterialTheme.typography.bodyLarge, maxLines = 3)
                 Text("OK para detalhes", color = MaterialTheme.colorScheme.secondary)
             }
         }
@@ -320,21 +383,28 @@ private fun TvMediaCard(media: Media, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PosterPlaceholder(media: Media, width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp) {
-    Box(
-        modifier = Modifier
-            .width(width)
-            .height(height)
-            .background(
-                color = Color(0xFF273348),
-                shape = RoundedCornerShape(14.dp)
-            )
-            .padding(12.dp)
-    ) {
-        Text(
-            media.type.name,
-            color = Color(0xFFDAE4F5),
-            style = MaterialTheme.typography.labelMedium
+private fun Poster(media: Media, width: Dp, height: Dp) {
+    val shape = RoundedCornerShape(14.dp)
+    if (media.posterUrl.isNullOrBlank()) {
+        Box(
+            modifier = Modifier
+                .width(width)
+                .height(height)
+                .clip(shape)
+                .background(Color(0xFF273348))
+                .padding(12.dp)
+        ) {
+            Text(media.type.name, color = Color(0xFFDAE4F5), style = MaterialTheme.typography.labelMedium)
+        }
+    } else {
+        AsyncImage(
+            model = media.posterUrl,
+            contentDescription = "Pôster de ${media.title}",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .width(width)
+                .height(height)
+                .clip(shape)
         )
     }
 }

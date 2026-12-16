@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.cart3r.data.repository.CinemetaMediaRepository
+import com.cart3r.data.playlist.M3uPlaylistRepository
+import com.cart3r.data.playlist.PlaylistEntry
 import com.cart3r.domain.model.CatalogKind
 import com.cart3r.domain.model.Media
 import com.cart3r.domain.model.MediaType
@@ -75,6 +77,13 @@ private val Cart3rColors = darkColorScheme(
 @Composable
 private fun Cart3rApp(isTv: Boolean) {
     val repository = remember { CinemetaMediaRepository() }
+    val playlistRepository = remember { M3uPlaylistRepository() }
+    var playlistUrl by rememberSaveable { mutableStateOf("") }
+    var playlistLoadRequest by remember { mutableStateOf(0) }
+    var playlistEntries by remember { mutableStateOf<List<PlaylistEntry>>(emptyList()) }
+    var isPlaylistLoading by remember { mutableStateOf(false) }
+    var playlistStatus by remember { mutableStateOf<String?>(null) }
+    var playingEntry by remember { mutableStateOf<PlaylistEntry?>(null) }
     var catalog by remember { mutableStateOf<List<Media>>(emptyList()) }
     var activeTab by rememberSaveable { mutableStateOf("Início") }
     var selectedCatalog by rememberSaveable { mutableStateOf(CatalogKind.POPULAR) }
@@ -86,8 +95,29 @@ private fun Cart3rApp(isTv: Boolean) {
     var detailedMedia by remember { mutableStateOf<Media?>(null) }
     var isLoadingDetails by remember { mutableStateOf(false) }
 
+    LaunchedEffect(playlistLoadRequest) {
+        if (playlistLoadRequest == 0) return@LaunchedEffect
+        isPlaylistLoading = true
+        playlistStatus = "Carregando playlist segura…"
+        try {
+            playlistEntries = playlistRepository.load(playlistUrl)
+            playlistStatus = if (playlistEntries.isEmpty()) {
+                "A playlist foi carregada, mas não contém links HTTPS compatíveis."
+            } else {
+                "${playlistEntries.size} itens carregados. Selecione um para assistir."
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            playlistEntries = emptyList()
+            playlistStatus = error.message ?: "Não foi possível carregar a playlist."
+        } finally {
+            isPlaylistLoading = false
+        }
+    }
+
     LaunchedEffect(query, activeTab, selectedCatalog, selectedGenre) {
-        if (activeTab == "Minha lista") {
+        if (activeTab == "Minha lista" || activeTab == "Fontes") {
             catalog = emptyList()
             errorMessage = null
             isLoading = false
@@ -148,7 +178,18 @@ private fun Cart3rApp(isTv: Boolean) {
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background
         ) {
-            if (isTv) {
+            if (activeTab == "Fontes") {
+                M3uSourcesScreen(
+                    playlistUrl = playlistUrl,
+                    onPlaylistUrlChange = { playlistUrl = it },
+                    isLoading = isPlaylistLoading,
+                    status = playlistStatus,
+                    entries = playlistEntries,
+                    onLoad = { playlistLoadRequest += 1 },
+                    onBack = { activeTab = "Início" },
+                    onPlay = { playingEntry = it }
+                )
+            } else if (isTv) {
                 TvHome(
                     catalog = catalog,
                     query = query,
@@ -212,6 +253,9 @@ private fun Cart3rApp(isTv: Boolean) {
                     }
                 )
             }
+            playingEntry?.let { entry ->
+                Cart3rPlaybackDialog(entry = entry, onDismiss = { playingEntry = null })
+            }
         }
     }
 }
@@ -237,7 +281,7 @@ private fun MobileHome(
     statusMessage: String?,
     onMediaClick: (Media) -> Unit
 ) {
-    val tabs = listOf("Início", "Filmes", "Séries", "Minha lista")
+    val tabs = listOf("Início", "Filmes", "Séries", "Minha lista", "Fontes")
 
     Column(Modifier.fillMaxSize()) {
         Column(

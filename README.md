@@ -1,65 +1,80 @@
-# CART3R Android
+# CART3R
 
-Plataforma multiplataforma de catálogo e reprodução de filmes e séries, com experiências para Android Mobile, Android TV e Desktop.
-
-> O repositório começa como uma fundação de produto. Adaptadores específicos dos APKs de referência só devem ser implementados depois da análise dos binários e da confirmação de que as APIs/fontes podem ser usadas legalmente. Nenhuma URL, chave, conta ou endpoint foi presumido.
+Plataforma de catálogo multimídia com experiências separadas para Android Mobile, Android TV e Desktop.
 
 ## Plataformas
 
-| Alvo | Interface | Entrada principal |
+| Distribuição | Build variant / target | Experiência |
 |---|---|---|
-| Android Mobile | Compose adaptativo, navegação inferior, detalhes e busca | Toque |
-| Android TV | Compose for TV / layout 10-foot, foco visível e trilhos horizontais | Controle remoto / D-pad |
-| Desktop | Compose Desktop, layout amplo e atalhos | Mouse / teclado |
+| Android Mobile | `mobileDebug` / `mobileRelease` | Navegação por toque, busca e catálogo |
+| Android TV | `tvDebug` / `tvRelease` | Navegação por controle remoto, foco e layout 10-foot |
+| Desktop | Compose Desktop / JVM | Janela redimensionável, mouse e teclado |
 
-Os três alvos compartilham domínio e contratos de dados. A apresentação é específica por dispositivo.
+O Android usa `minSdk 26`. Mobile e TV são flavors independentes do mesmo módulo Android; domínio e contratos de dados são compartilhados. Desktop é um alvo JVM separado.
 
 ## Arquitetura
 
-- **Domain:** entidades, value objects, políticas e contratos de repositório.
+- **Domain:** entidades, value objects, regras e contratos de repositório.
 - **Application:** casos de uso e orquestração.
-- **Data:** DTOs, mapeadores e implementações de repositório.
-- **Platform:** armazenamento e integrações específicas da plataforma.
-- **Presentation:** componentes e navegação de cada experiência.
+- **Data:** normalização de DTOs e adaptadores de provedores autorizados.
+- **Platform:** armazenamento, rede e integração específica de cada sistema.
+- **Presentation:** interfaces específicas de Mobile, TV e Desktop.
 
-Princípios: Clean Architecture, DDD pragmático, SOLID, dependências apontando para o domínio e composição explícita.
+## Estado real da implementação
 
-## Estado inicial
+Implementado nesta fundação:
+- módulos Domain e Data em Kotlin/JVM compartilhados entre Android e Desktop;
+- catálogo local demonstrativo para validar a interface;
+- flavors Android Mobile e Android TV;
+- tela inicial adaptada a toque e D-pad;
+- interface Desktop com busca e navegação;
+- testes iniciais e CI para compilar os três alvos.
 
-Esta fundação contém:
-- catálogo demonstrativo local para validar UI e navegação;
-- interfaces de repositório para trocar o catálogo por fontes reais;
-- separação visual Mobile / TV / Desktop;
-- testes unitários do domínio;
-- workflow de CI para validar o projeto.
+Ainda não implementado:
+- APIs de catálogo/reprodução dos APKs de referência;
+- autenticação e sessão de provedor;
+- favoritos e histórico persistentes;
+- temporadas, episódios e player integrado;
+- sincronização entre dispositivos;
+- builds release assinados.
 
-Não contém scraping, credenciais, bypass de DRM, nem integração extraída dos APKs. A análise das duas amostras é uma etapa necessária antes de implementar os adaptadores.
+O catálogo mostrado no app é fictício e existe apenas para validar a UI. Não há integração de reprodução escondida atrás dele.
 
-## Requisitos
+## APKs de referência analisados
 
-- JDK 17+
-- Android Studio recente com SDK Android instalado
-- Gradle Wrapper gerado/validado pelo ambiente de build
+Consulte [docs/APK-ANALYSIS.md](docs/APK-ANALYSIS.md). O arquivo nomeado `Unitv_v4.14.1...` reporta um package diferente no AndroidManifest (`com.naughty.cinegato`), então não foi tratado automaticamente como UniTV. O APK `unitvbox.apk` é o que se identifica como `com.global.unitviptv`.
 
-## Build
+A análise estática encontrou bibliotecas e hosts, mas não um contrato público/documentado que permita implementar com segurança o catálogo ou a reprodução. Consulte [docs/DATA-PROVIDER-INTEGRATION.md](docs/DATA-PROVIDER-INTEGRATION.md) para os requisitos da integração.
 
-Após abrir o projeto no Android Studio ou instalar o Gradle:
-- Android debug: `./gradlew :app-android:assembleDebug`
-- Android release APK: `./gradlew :app-android:assembleRelease`
-- Android App Bundle: `./gradlew :app-android:bundleRelease`
-- Testes: `./gradlew test`
+## Build local
 
-O módulo Desktop e os comandos finais de empacotamento devem ser validados no runner com JDK/SDK compatíveis. Não publique builds release sem configurar assinatura em propriedades locais ou secrets do CI.
+Requisitos:
+- JDK 17
+- Android SDK Platform 35 e Build Tools 35.0.0
+- Gradle 8.9 (o projeto ainda não inclui Gradle Wrapper)
+- Android Studio recente, opcional para abrir e depurar o projeto
 
-## Próximas etapas para integrar os APKs
+Com Gradle 8.9 instalado:
 
-1. Receber os dois APKs como anexos.
-2. Identificar package/application IDs, manifests, permissões, bibliotecas e fluxos de rede.
-3. Mapear as fontes de catálogo e seus termos de uso.
-4. Definir um adaptador por provedor, com timeout, cache, erros tipados e testes de contrato.
-5. Reproduzir a linguagem visual observável do Uni TV sem copiar código proprietário ou recursos protegidos indevidamente.
-6. Testar em telefone, Android TV real/emulador e desktop.
+```bash
+gradle :core:domain:test :core:data:test
+gradle :app-android:assembleMobileDebug
+gradle :app-android:assembleTvDebug
+gradle :app-desktop:compileKotlinJvm
+```
 
-## Segurança e conformidade
+Saídas Android:
+- `app-android/build/outputs/apk/mobile/debug/`
+- `app-android/build/outputs/apk/tv/debug/`
 
-Use somente APIs e fontes autorizadas. Não armazene tokens no repositório. Respeite autenticação, direitos de conteúdo e restrições de distribuição. Mantenha URLs e chaves em configuração segura, nunca hardcoded.
+Release:
+- `gradle :app-android:assembleMobileRelease`
+- `gradle :app-android:assembleTvRelease`
+- `gradle :app-android:bundleMobileRelease`
+- `gradle :app-android:bundleTvRelease`
+
+Configure assinatura localmente antes de distribuir builds release. Não adicione keystore, senhas, tokens ou certificados ao Git.
+
+## Segurança
+
+A aplicação usa HTTPS por padrão (`usesCleartextTraffic=false`) e não herda permissões invasivas dos APKs analisados. Integre somente serviços para os quais você tenha autorização e credenciais próprias.

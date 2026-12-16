@@ -183,9 +183,22 @@ private fun Cart3rApp(isTv: Boolean) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("${details.type} • ${details.releaseYear ?: "Ano não informado"}")
                             if (details.genres.isNotEmpty()) Text(details.genres.joinToString(" • "))
+                            details.rating?.let { Text("IMDb: %.1f/10".format(it)) }
+                            details.runtime?.let { Text("Duração: $it") }
+                            details.country?.let { Text("País: $it") }
+                            if (details.directors.isNotEmpty()) Text("Direção: ${details.directors.joinToString(", ")}")
+                            if (details.cast.isNotEmpty()) Text("Elenco: ${details.cast.take(8).joinToString(", ")}")
                             Text(details.synopsis.ifBlank { "Sem sinopse disponível." })
+                            if (details.episodes.isNotEmpty()) {
+                                Text("Episódios", style = MaterialTheme.typography.titleMedium)
+                                details.episodes.take(12).forEach { episode ->
+                                    val seasonLabel = episode.season?.let { "T$it" } ?: "Especial"
+                                    val numberLabel = episode.number?.let { "E$it" } ?: ""
+                                    Text("$seasonLabel $numberLabel • ${episode.title}")
+                                }
+                            }
                             if (isLoadingDetails) Text("Atualizando detalhes…")
-                            Text("Metadados fornecidos pela Cinemeta. Este catálogo não fornece vídeo para reprodução.")
+                            Text("Metadados fornecidos pela Cinemeta. A reprodução depende de uma fonte de vídeo autorizada.")
                         }
                     },
                     confirmButton = {

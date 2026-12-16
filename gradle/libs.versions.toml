@@ -3,9 +3,11 @@ agp = "8.7.3"
 kotlin = "2.0.21"
 compose = "1.7.3"
 junit = "4.13.2"
+coroutines = "1.9.0"
 
 [libraries]
 junit = { module = "junit:junit", version.ref = "junit" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -12,39 +12,54 @@ Plataforma de catálogo multimídia com experiências separadas para Android Mob
 
 O Android usa `minSdk 26`. Mobile e TV são flavors independentes do mesmo módulo Android; domínio e contratos de dados são compartilhados. Desktop é um alvo JVM separado.
 
+## Fonte de dados conectada
+
+O adaptador `CinemetaMediaRepository` já consulta o catálogo público do Cinemeta:
+- Destaques de filmes e séries.
+- Busca remota por título.
+- Metadados detalhados por ID.
+- Sinopse, ano, gêneros, pôster e imagem de fundo.
+- Normalização para o modelo interno `Media`.
+
+O aplicativo Android Mobile/TV e o Desktop já usam essa fonte em vez do repositório demonstrativo. As consultas são feitas por HTTPS, com limites de timeout e tamanho de resposta. O catálogo é metadado, não fonte de reprodução.
+
+Cinemeta publica recursos `catalog` e `meta`; o manifesto atual não declara `stream`. Por isso, CART3R não inventa URL de vídeo nem tenta extrair streams do catálogo.
+
 ## Arquitetura
 
 - **Domain:** entidades, value objects, regras e contratos de repositório.
 - **Application:** casos de uso e orquestração.
-- **Data:** normalização de DTOs e adaptadores de provedores autorizados.
-- **Platform:** armazenamento, rede e integração específica de cada sistema.
+- **Data:** normalização de respostas JSON e adaptadores dos provedores.
+- **Platform:** rede, armazenamento e integração específica de cada sistema.
 - **Presentation:** interfaces específicas de Mobile, TV e Desktop.
 
 ## Estado real da implementação
 
-Implementado nesta fundação:
-- módulos Domain e Data em Kotlin/JVM compartilhados entre Android e Desktop;
-- catálogo local demonstrativo para validar a interface;
+Implementado:
+- módulos Domain e Data compartilhados;
+- adaptador HTTP JSON por HTTPS;
+- integração Cinemeta para catálogo, busca e detalhes;
+- testes unitários com respostas simuladas e testes de mapeamento;
 - flavors Android Mobile e Android TV;
-- tela inicial adaptada a toque e D-pad;
-- interface Desktop com busca e navegação;
-- testes iniciais e CI para compilar os três alvos.
+- UI adaptada a toque e D-pad;
+- consulta online e pesquisa remota nas duas experiências Android;
+- Desktop com consulta online, busca e painel de detalhes;
+- workflow de CI.
 
 Ainda não implementado:
-- APIs de catálogo/reprodução dos APKs de referência;
-- autenticação e sessão de provedor;
-- favoritos e histórico persistentes;
-- temporadas, episódios e player integrado;
+- endpoints privados do UniTV/FilmBR;
+- autenticação de provedor ou API key privada;
+- temporada/episódios detalhados além do que o catálogo fornece;
+- player e streams licenciados;
+- favoritos/histórico persistentes;
 - sincronização entre dispositivos;
 - builds release assinados.
 
-O catálogo mostrado no app é fictício e existe apenas para validar a UI. Não há integração de reprodução escondida atrás dele.
+O repositório mantém o catálogo de demonstração para testes locais, mas ele não é usado como fonte principal na UI atual.
 
 ## APKs de referência analisados
 
-Consulte [docs/APK-ANALYSIS.md](docs/APK-ANALYSIS.md). O arquivo nomeado `Unitv_v4.14.1...` reporta um package diferente no AndroidManifest (`com.naughty.cinegato`), então não foi tratado automaticamente como UniTV. O APK `unitvbox.apk` é o que se identifica como `com.global.unitviptv`.
-
-A análise estática encontrou bibliotecas e hosts, mas não um contrato público/documentado que permita implementar com segurança o catálogo ou a reprodução. Consulte [docs/DATA-PROVIDER-INTEGRATION.md](docs/DATA-PROVIDER-INTEGRATION.md) para os requisitos da integração.
+Consulte [docs/APK-ANALYSIS.md](docs/APK-ANALYSIS.md). O `unitvbox.apk` é o pacote que se identifica como `com.global.unitviptv`. O arquivo chamado `Unitv_v4.14.1...` identifica-se como Cinegato no manifesto. FilmBR apresenta recursos de vídeo e filme/série, mas não expõe um contrato de API pública documentado.
 
 ## Build local
 
@@ -77,4 +92,4 @@ Configure assinatura localmente antes de distribuir builds release. Não adicion
 
 ## Segurança
 
-A aplicação usa HTTPS por padrão (`usesCleartextTraffic=false`) e não herda permissões invasivas dos APKs analisados. Integre somente serviços para os quais você tenha autorização e credenciais próprias.
+O aplicativo Android permite somente HTTPS (`usesCleartextTraffic=false`) e não herda permissões invasivas dos APKs analisados. O adaptador Cinemeta não pede senha ou token. Para provedores que exigem credenciais, use credenciais emitidas para o CART3R e guarde-as fora do Git.

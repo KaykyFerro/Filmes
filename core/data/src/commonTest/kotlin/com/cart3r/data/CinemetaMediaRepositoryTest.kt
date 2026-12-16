@@ -3,6 +3,7 @@ package com.cart3r.data
 import com.cart3r.data.http.JsonTransport
 import com.cart3r.data.http.ProviderHttpException
 import com.cart3r.data.repository.CinemetaMediaRepository
+import com.cart3r.domain.model.CatalogKind
 import com.cart3r.domain.model.MediaId
 import com.cart3r.domain.model.MediaType
 import com.google.gson.JsonObject
@@ -70,6 +71,71 @@ class CinemetaMediaRepositoryTest {
             "meta/series/tt404.json" to ProviderHttpException(404, "not found")
         )
         assertNull(CinemetaMediaRepository(transport).getById(MediaId("tt404")))
+    }
+
+
+    @Test
+    fun catalogSupportsGenreAndPagination() = runBlocking {
+        val route = "catalog/movie/imdbRating/genre=Drama/skip=20.json"
+        val transport = FakeTransport(
+            route to json("""{"metas":[{"id":"tt020","type":"movie","name":"Drama A"}]}""")
+        )
+
+        val results = CinemetaMediaRepository(transport).getCatalog(
+            type = MediaType.MOVIE,
+            kind = CatalogKind.TOP_RATED,
+            genreOrYear = "Drama",
+            skip = 20
+        )
+
+        assertEquals(route, transport.paths.single())
+        assertEquals("Drama A", results.single().title)
+    }
+
+    @Test
+    fun newReleasesUsesYearCatalog() = runBlocking {
+        val route = "catalog/series/year/genre=2026.json"
+        val transport = FakeTransport(
+            route to json("""{"metas":[{"id":"tt026","type":"series","name":"Série 2026"}]}""")
+        )
+
+        val results = CinemetaMediaRepository(transport).getCatalog(
+            type = MediaType.SERIES,
+            kind = CatalogKind.NEW_RELEASES,
+            genreOrYear = "2026"
+        )
+
+        assertEquals(route, transport.paths.single())
+        assertEquals(2026, results.single().releaseYear)
+    }
+
+    @Test
+    fun rejectsNegativeSkip() = runBlocking {
+        val transport = FakeTransport()
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            runBlocking {
+                CinemetaMediaRepository(transport).getCatalog(
+                    type = MediaType.MOVIE,
+                    kind = CatalogKind.POPULAR,
+                    skip = -1
+                )
+            }
+        }
+        assertTrue(transport.paths.isEmpty())
+    }
+
+    @Test
+    fun cachesCatalogResponse() = runBlocking {
+        val route = "catalog/movie/top.json"
+        val transport = FakeTransport(
+            route to json("""{"metas":[{"id":"tt050","type":"movie","name":"Cached"}]}""")
+        )
+        val repository = CinemetaMediaRepository(transport)
+
+        repository.getCatalog(MediaType.MOVIE)
+        repository.getCatalog(MediaType.MOVIE)
+
+        assertEquals(1, transport.paths.size)
     }
 
     private class FakeTransport(

@@ -1,0 +1,26 @@
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.kotlin.compose)
+}
+
+kotlin {
+    jvm()
+    sourceSets {
+        val jvmMain by getting {
+            dependencies {
+                implementation(project(":core:domain"))
+                implementation(project(":core:data"))
+                implementation(compose.desktop.currentOs)
+                implementation(compose.material3)
+                implementation(compose.ui)
+            }
+        }
+    }
+}
+
+compose.desktop {
+    application {
+        mainClass = "com.cart3r.desktop.MainKt"
+    }
+}

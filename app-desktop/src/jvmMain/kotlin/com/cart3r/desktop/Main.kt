@@ -181,7 +181,20 @@ fun main() = application {
                             Text(media.title, style = MaterialTheme.typography.headlineSmall)
                             Text("${media.type} • ${media.releaseYear ?: "Ano não informado"}")
                             if (media.genres.isNotEmpty()) Text(media.genres.joinToString(" • "))
+                            media.rating?.let { Text("IMDb: %.1f/10".format(it)) }
+                            media.runtime?.let { Text("Duração: $it") }
+                            media.country?.let { Text("País: $it") }
+                            if (media.directors.isNotEmpty()) Text("Direção: ${media.directors.joinToString(", ")}")
+                            if (media.cast.isNotEmpty()) Text("Elenco: ${media.cast.take(8).joinToString(", ")}")
                             Text(media.synopsis)
+                            if (media.episodes.isNotEmpty()) {
+                                Text("Episódios", style = MaterialTheme.typography.titleMedium)
+                                media.episodes.take(20).forEach { episode ->
+                                    val seasonLabel = episode.season?.let { "T$it" } ?: "Especial"
+                                    val numberLabel = episode.number?.let { "E$it" } ?: ""
+                                    Text("$seasonLabel $numberLabel • ${episode.title}")
+                                }
+                            }
                             Text("A Cinemeta fornece metadados, não links de vídeo.")
                             Button(onClick = { selected = null; selectedDetails = null }) {
                                 Text("Fechar")

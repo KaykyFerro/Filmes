@@ -55,12 +55,12 @@ class MainActivity : ComponentActivity() {
 }
 
 private val Cart3rColors = darkColorScheme(
-    primary = Color(0xFFB69CFF),
-    secondary = Color(0xFF63D7E7),
+    primary = Color(0xFF3488F5),
+    secondary = Color(0xFF55C7F2),
     background = Color(0xFF080B12),
-    surface = Color(0xFF111722),
-    surfaceVariant = Color(0xFF202A38),
-    onPrimary = Color(0xFF171022),
+    surface = Color(0xFF0D1727),
+    surfaceVariant = Color(0xFF1B2B43),
+    onPrimary = Color(0xFF071326),
     onBackground = Color(0xFFF3F5FA),
     onSurface = Color(0xFFF3F5FA)
 )

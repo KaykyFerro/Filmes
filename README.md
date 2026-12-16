@@ -34,6 +34,18 @@ Os pacotes abaixo foram gerados pelo GitHub Actions a partir do commit `620f7532
 
 </details>
 
+## Fontes de vídeo e reprodução
+
+A versão 0.3.0 adiciona a seção **Fontes** para importar uma playlist M3U fornecida pelo usuário:
+- Carregamento de playlist M3U por URL HTTPS.
+- Leitura de `#EXTINF`, título, grupo/categoria e logotipo.
+- Limite de 5 MB, timeouts de conexão/leitura, redirecionamentos HTTPS limitados e remoção de streams duplicados.
+- Apenas URLs HTTPS são aceitas para evitar downgrade para tráfego sem criptografia.
+- Android Mobile e Android TV usam Media3/ExoPlayer com interface de reprodução integrada, suporte a HLS e formatos progressivos compatíveis.
+- Windows Desktop abre a URL no VLC instalado no computador. O VLC é um pré-requisito separado; o instalador CART3R não distribui as bibliotecas nativas do VLC.
+
+A playlist precisa ser fornecida por um serviço ao qual o usuário tenha acesso autorizado. Essa integração é um formato de fonte genérico, **não uma implementação das APIs privadas da UniTV ou do FilmBR**. Os APKs analisados não forneceram documentação pública suficiente para confirmar os contratos dos seus backends. O CART3R não contorna autenticação, DRM ou controles de acesso.
+
 ## Fonte de dados conectada
 
 O adaptador `CinemetaMediaRepository` já consulta o catálogo público do Cinemeta:

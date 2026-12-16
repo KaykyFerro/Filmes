@@ -19,19 +19,28 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import coil.compose.AsyncImage
+import com.cart3r.data.playlist.M3uPlaylistRepository
+import com.cart3r.data.playlist.PlaylistEntry
 import com.cart3r.data.repository.CinemetaMediaRepository
 import com.cart3r.domain.model.CatalogKind
 import com.cart3r.domain.model.Media
 import com.cart3r.domain.model.MediaType
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.io.File
+import java.io.IOException
 
 fun main() = application {
     val repository = remember { CinemetaMediaRepository() }
+    val playlistRepository = remember { M3uPlaylistRepository() }
+    val scope = rememberCoroutineScope()
+
     var catalog by remember { mutableStateOf<List<Media>>(emptyList()) }
     var query by remember { mutableStateOf("") }
     var activeTab by remember { mutableStateOf("Início") }
@@ -42,16 +51,21 @@ fun main() = application {
     var selected by remember { mutableStateOf<Media?>(null) }
     var selectedDetails by remember { mutableStateOf<Media?>(null) }
 
+    var playlistUrl by remember { mutableStateOf("") }
+    var playlistEntries by remember { mutableStateOf<List<PlaylistEntry>>(emptyList()) }
+    var isPlaylistLoading by remember { mutableStateOf(false) }
+    var playlistStatus by remember { mutableStateOf<String?>(null) }
+
     Window(onCloseRequest = ::exitApplication, title = "CART3R Desktop") {
         LaunchedEffect(query, activeTab, selectedCatalog, selectedGenre) {
-            if (activeTab == "Minha lista") {
+            if (activeTab == "Fontes" || activeTab == "Minha lista") {
                 catalog = emptyList()
                 errorMessage = null
                 isLoading = false
                 return@LaunchedEffect
             }
 
-            if (query.isNotBlank()) delay(350)
+            if (query.isNotBlank()) kotlinx.coroutines.delay(350)
             isLoading = true
             errorMessage = null
             try {
@@ -76,8 +90,8 @@ fun main() = application {
                         .flatMap { repository.getCatalog(it, selectedCatalog, genreOrYear) }
                 }
             } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
+                throw cancelled
+            } catch (error: Exception) {
                 catalog = emptyList()
                 errorMessage = error.message ?: "Não foi possível consultar o catálogo."
             } finally {
@@ -101,108 +115,223 @@ fun main() = application {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Row(Modifier.fillMaxSize()) {
                     Column(
-                        modifier = Modifier.width(220.dp).padding(24.dp),
+                        modifier = Modifier.width(205.dp).padding(22.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text("CART3R", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
                         Text("Filmes e séries", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(8.dp))
-                        listOf("Início", "Filmes", "Séries", "Minha lista").forEach { tab ->
-                            Button(onClick = { activeTab = tab }, modifier = Modifier.fillMaxWidth()) {
-                                Text(tab)
+                        listOf("Início", "Filmes", "Séries", "Fontes", "Minha lista").forEach { tab ->
+                            Button(
+                                onClick = {
+                                    activeTab = tab
+                                    if (tab == "Fontes") {
+                                        selected = null
+                                        selectedDetails = null
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (activeTab == tab) "✓ $tab" else tab)
                             }
                         }
                     }
-                    Column(
-                        modifier = Modifier.weight(1f).padding(28.dp),
-                        verticalArrangement = Arrangement.spacedBy(18.dp)
-                    ) {
-                        Text("Catálogo online", style = MaterialTheme.typography.headlineLarge)
-                        OutlinedTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            label = { Text("Buscar no catálogo") }
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(
-                                CatalogKind.POPULAR to "Populares",
-                                CatalogKind.NEW_RELEASES to "Lançamentos",
-                                CatalogKind.TOP_RATED to "Mais avaliados"
-                            ).forEach { (kind, label) ->
-                                Button(onClick = { selectedCatalog = kind }) {
-                                    Text(if (selectedCatalog == kind) "✓ $label" else label)
-                                }
-                            }
-                        }
-                        if (selectedCatalog != CatalogKind.NEW_RELEASES) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf("Action", "Comedy", "Crime", "Drama", "Fantasy", "Horror", "Mystery", "Romance", "Sci-Fi").forEach { genre ->
-                                    Button(onClick = { selectedGenre = if (selectedGenre == genre) null else genre }) {
-                                        Text(if (selectedGenre == genre) "✓ $genre" else genre)
-                                    }
-                                }
-                            }
-                        } else {
-                            Text("Lançamentos de ${java.time.Year.now().value}")
-                        }
-                        val status = when {
-                            isLoading -> "Consultando Cinemeta…"
-                            errorMessage != null -> "Falha ao consultar Cinemeta: $errorMessage"
-                            activeTab == "Minha lista" -> "Favoritos locais ainda não foram habilitados."
-                            else -> "${catalog.size} resultado(s)"
-                        }
-                        Text(status, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            items(catalog, key = { it.id.value }) { media ->
-                                Card(
-                                    onClick = { selected = media },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(Modifier.fillMaxWidth().padding(18.dp)) {
-                                        Text(media.title, style = MaterialTheme.typography.titleLarge)
-                                        Text("${media.type} • ${media.releaseYear ?: "Ano não informado"}")
-                                        if (media.genres.isNotEmpty()) {
-                                            Text(media.genres.joinToString(" • "))
+
+                    if (activeTab == "Fontes") {
+                        DesktopSourcesPanel(
+                            playlistUrl = playlistUrl,
+                            onPlaylistUrlChange = { playlistUrl = it },
+                            isLoading = isPlaylistLoading,
+                            status = playlistStatus,
+                            entries = playlistEntries,
+                            onLoad = {
+                                scope.launch {
+                                    isPlaylistLoading = true
+                                    playlistStatus = "Consultando a playlist…"
+                                    try {
+                                        playlistEntries = playlistRepository.load(playlistUrl)
+                                        playlistStatus = if (playlistEntries.isEmpty()) {
+                                            "A playlist foi carregada, mas não contém links HTTPS compatíveis."
+                                        } else {
+                                            "${playlistEntries.size} itens prontos para reprodução."
                                         }
-                                        Text(media.synopsis, maxLines = 3)
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (error: Exception) {
+                                        playlistEntries = emptyList()
+                                        playlistStatus = error.message ?: "Falha ao carregar a playlist."
+                                    } finally {
+                                        isPlaylistLoading = false
+                                    }
+                                }
+                            },
+                            onPlay = { entry ->
+                                playlistStatus = launchInVlc(entry.streamUrl)
+                                    ?: "Reprodução enviada ao VLC: ${entry.title}"
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    } else {
+                        Column(
+                            modifier = Modifier.weight(1f).padding(26.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Text(
+                                when (activeTab) {
+                                    "Filmes" -> "Filmes"
+                                    "Séries" -> "Séries"
+                                    "Minha lista" -> "Minha lista"
+                                    else -> "Descobrir"
+                                },
+                                style = MaterialTheme.typography.headlineLarge
+                            )
+                            OutlinedTextField(
+                                value = query,
+                                onValueChange = { query = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                label = { Text("Buscar no catálogo") }
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(
+                                    CatalogKind.POPULAR to "Populares",
+                                    CatalogKind.NEW_RELEASES to "Lançamentos",
+                                    CatalogKind.TOP_RATED to "Mais avaliados"
+                                ).forEach { (kind, label) ->
+                                    Button(onClick = { selectedCatalog = kind }) {
+                                        Text(if (selectedCatalog == kind) "✓ $label" else label)
                                     }
                                 }
                             }
-                        }
-                    }
-                    selectedDetails?.let { media ->
-                        Column(
-                            modifier = Modifier.width(320.dp).padding(24.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text("Detalhes", style = MaterialTheme.typography.titleLarge)
-                            Text(media.title, style = MaterialTheme.typography.headlineSmall)
-                            Text("${media.type} • ${media.releaseYear ?: "Ano não informado"}")
-                            if (media.genres.isNotEmpty()) Text(media.genres.joinToString(" • "))
-                            media.rating?.let { Text("IMDb: %.1f/10".format(it)) }
-                            media.runtime?.let { Text("Duração: $it") }
-                            media.country?.let { Text("País: $it") }
-                            if (media.directors.isNotEmpty()) Text("Direção: ${media.directors.joinToString(", ")}")
-                            if (media.cast.isNotEmpty()) Text("Elenco: ${media.cast.take(8).joinToString(", ")}")
-                            Text(media.synopsis)
-                            if (media.episodes.isNotEmpty()) {
-                                Text("Episódios", style = MaterialTheme.typography.titleMedium)
-                                media.episodes.take(20).forEach { episode ->
-                                    val seasonLabel = episode.season?.let { "T$it" } ?: "Especial"
-                                    val numberLabel = episode.number?.let { "E$it" } ?: ""
-                                    Text("$seasonLabel $numberLabel • ${episode.title}")
+                            if (selectedCatalog != CatalogKind.NEW_RELEASES) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf("Action", "Comedy", "Crime", "Drama", "Fantasy", "Horror", "Mystery", "Romance", "Sci-Fi").forEach { genre ->
+                                        Button(onClick = { selectedGenre = if (selectedGenre == genre) null else genre }) {
+                                            Text(if (selectedGenre == genre) "✓ $genre" else genre)
+                                        }
+                                    }
+                                }
+                            } else {
+                                Text("Lançamentos de ${java.time.Year.now().value}")
+                            }
+
+                            Text(
+                                when {
+                                    isLoading -> "Consultando Cinemeta…"
+                                    errorMessage != null -> "Falha: $errorMessage"
+                                    activeTab == "Minha lista" -> "Favoritos ainda não foram habilitados."
+                                    else -> "${catalog.size} resultados"
+                                },
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                items(catalog, key = { it.id.value }) { media ->
+                                    DesktopMediaCard(media = media, onClick = { selected = media })
                                 }
                             }
-                            Text("A Cinemeta fornece metadados, não links de vídeo.")
-                            Button(onClick = { selected = null; selectedDetails = null }) {
-                                Text("Fechar")
+                        }
+
+                        selectedDetails?.let { media ->
+                            Column(
+                                modifier = Modifier.width(310.dp).padding(22.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text("Detalhes", style = MaterialTheme.typography.titleLarge)
+                                if (!media.backdropUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        model = media.backdropUrl,
+                                        contentDescription = "Imagem de ${media.title}",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxWidth().height(150.dp)
+                                    )
+                                }
+                                Text(media.title, style = MaterialTheme.typography.headlineSmall)
+                                Text("${media.type} • ${media.releaseYear ?: "Ano não informado"}")
+                                if (media.genres.isNotEmpty()) Text(media.genres.joinToString(" • "))
+                                media.rating?.let { Text("IMDb: %.1f/10".format(it)) }
+                                media.runtime?.let { Text("Duração: $it") }
+                                media.country?.let { Text("País: $it") }
+                                if (media.directors.isNotEmpty()) Text("Direção: ${media.directors.joinToString(", ")}")
+                                if (media.cast.isNotEmpty()) Text("Elenco: ${media.cast.take(8).joinToString(", ")}")
+                                Text(media.synopsis)
+                                if (media.episodes.isNotEmpty()) {
+                                    Text("Episódios", style = MaterialTheme.typography.titleMedium)
+                                    media.episodes.take(20).forEach { episode ->
+                                        val seasonLabel = episode.season?.let { "T$it" } ?: "Especial"
+                                        val numberLabel = episode.number?.let { "E$it" } ?: ""
+                                        Text("$seasonLabel $numberLabel • ${episode.title}")
+                                    }
+                                }
+                                Text("Para assistir, conecte uma fonte de vídeo autorizada na seção Fontes.")
+                                Button(onClick = { selected = null; selectedDetails = null }) {
+                                    Text("Fechar")
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DesktopMediaCard(media: Media, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            if (!media.posterUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = media.posterUrl,
+                    contentDescription = "Pôster de ${media.title}",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.width(88.dp).height(126.dp)
+                )
+            } else {
+                Surface(
+                    modifier = Modifier.width(88.dp).height(126.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant
+                ) {
+                    Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.Center) {
+                        Text(media.type.name)
+                    }
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(media.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("${media.type} • ${media.releaseYear ?: "Ano não informado"}")
+                if (media.genres.isNotEmpty()) Text(media.genres.joinToString(" • "))
+                media.rating?.let { Text("IMDb: %.1f/10".format(it)) }
+                Text(media.synopsis, maxLines = 3)
+                Text("Clique para ver detalhes", color = MaterialTheme.colorScheme.secondary)
+            }
+        }
+    }
+}
+
+private fun launchInVlc(streamUrl: String): String? {
+    if (!streamUrl.startsWith("https://", ignoreCase = true)) {
+        return "Por segurança, somente streams HTTPS podem ser abertos."
+    }
+
+    val candidates = buildList {
+        System.getenv("ProgramFiles")?.let { add(File(it, "VideoLAN/VLC/vlc.exe").absolutePath) }
+        System.getenv("ProgramFiles(x86)")?.let { add(File(it, "VideoLAN/VLC/vlc.exe").absolutePath) }
+        add("C:\\Program Files\\VideoLAN\\VLC\\vlc.exe")
+        add("C:\\Program Files (x86)\\VideoLAN\\VLC\\vlc.exe")
+        add("/Applications/VLC.app/Contents/MacOS/VLC")
+        add("vlc")
+    }
+    val executable = candidates.firstOrNull { it == "vlc" || File(it).isFile } ?: "vlc"
+
+    return try {
+        ProcessBuilder(executable, "--no-video-title-show", streamUrl).start()
+        null
+    } catch (_: IOException) {
+        "VLC não encontrado. Instale o VLC Player (https://www.videolan.org/vlc/) e tente novamente."
+    } catch (error: Exception) {
+        error.message ?: "Não foi possível iniciar o VLC."
     }
 }

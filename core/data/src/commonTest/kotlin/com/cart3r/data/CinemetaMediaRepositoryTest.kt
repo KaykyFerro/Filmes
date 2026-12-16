@@ -138,6 +138,28 @@ class CinemetaMediaRepositoryTest {
         assertEquals(1, transport.paths.size)
     }
 
+
+    @Test
+    fun metadataMapsCreditsRatingAndEpisodes() = runBlocking {
+        val transport = FakeTransport(
+            "meta/series/tt909.json" to json(
+                """{"meta":{"id":"tt909","type":"series","name":"Série completa","imdbRating":"8.7","director":["Diretor A"],"cast":["Ator A","Atriz B"],"runtime":"45 min","country":"BR","videos":[{"id":"tt909:1:1","title":"Episódio 1","season":1,"number":1,"released":"2024-01-01","overview":"Resumo do episódio","thumbnail":"https://img/ep.jpg"}]}}"""
+            )
+        )
+
+        val result = CinemetaMediaRepository(transport).getById(MediaId("tt909"))
+
+        assertEquals(8.7, result?.rating)
+        assertEquals(listOf("Diretor A"), result?.directors)
+        assertEquals(listOf("Ator A", "Atriz B"), result?.cast)
+        assertEquals("45 min", result?.runtime)
+        assertEquals("BR", result?.country)
+        assertEquals(1, result?.episodes?.size)
+        assertEquals("Episódio 1", result?.episodes?.single()?.title)
+        assertEquals(1, result?.episodes?.single()?.season)
+        assertEquals("Resumo do episódio", result?.episodes?.single()?.synopsis)
+    }
+
     private class FakeTransport(
         private vararg val responses: Pair<String, Any>
     ) : JsonTransport {

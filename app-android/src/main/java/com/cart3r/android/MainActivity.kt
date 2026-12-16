@@ -49,6 +49,7 @@ import coil.compose.AsyncImage
 import com.cart3r.data.repository.CinemetaMediaRepository
 import com.cart3r.domain.model.Media
 import com.cart3r.domain.model.MediaType
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
@@ -106,6 +107,8 @@ private fun Cart3rApp(isTv: Boolean) {
             } else {
                 repository.search(query, type)
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             errorMessage = error.message ?: "Não foi possível carregar o catálogo."
             catalog = emptyList()
@@ -120,7 +123,9 @@ private fun Cart3rApp(isTv: Boolean) {
         isLoadingDetails = true
         try {
             detailedMedia = repository.getById(selected.id) ?: selected
-        } catch (_: Exception) {
+        } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
             detailedMedia = selected
         } finally {
             isLoadingDetails = false

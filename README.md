@@ -26,7 +26,7 @@ Os pacotes abaixo foram gerados pelo GitHub Actions a partir do commit `620f7532
 
 **Instalação Android:** extraia o ZIP e instale o APK correspondente ao dispositivo. Ative a instalação de aplicativos desta origem caso o Android solicite.
 
-**Instalação Windows:** extraia o ZIP e execute o arquivo MSI.
+**Instalação Windows:** extraia o ZIP e execute o arquivo MSI. O instalador Windows corrigido cria uma entrada no Menu Iniciar e um atalho na Área de Trabalho. Essa correção está na versão 0.2.1 e será publicada pelo próximo build de CI.
 
 > **Importante:** estes são artefatos de depuração, não builds release assinados para distribuição pública. Os artefatos do GitHub Actions expiram em **16/03/2027**. Para consultar outras execuções e builds futuros, acesse [GitHub Actions](https://github.com/KaykyFerro/Filmes/actions).
 

@@ -5,6 +5,7 @@ plugins {
 }
 
 kotlin {
+    jvmToolchain(17)
     jvm()
     sourceSets {
         val jvmMain by getting {
@@ -14,6 +15,7 @@ kotlin {
                 implementation(compose.desktop.currentOs)
                 implementation(compose.material3)
                 implementation(compose.ui)
+                implementation(compose.foundation)
             }
         }
     }

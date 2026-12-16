@@ -15,22 +15,22 @@ O Android usa `minSdk 26`. Mobile e TV são flavors independentes do mesmo módu
 ## Downloads
 
 <details>
-<summary><strong>Build aprovado · CI #69 · 16/12/2026</strong></summary>
+<summary><strong>Build com player e fontes M3U · CI #76 · 16/12/2026</strong></summary>
 
-Os pacotes abaixo foram gerados pelo GitHub Actions a partir do commit `620f7532909ad17cbe1778e9b4d91f94a3ea0354`. Os dois jobs terminaram com sucesso: testes, APKs Android, compilação Desktop e instalador Windows.
+Os pacotes abaixo foram gerados a partir do commit `2c09bc9688563f8b9aae505729f726e84a8696e5`. O job Android concluiu com sucesso (testes, Mobile APK, TV APK e compilação Desktop). O instalador Windows também foi empacotado e enviado como artefato.
 
 | Plataforma | Download | Conteúdo |
 |---|---|---|
-| Android Mobile + Android TV | [Baixar APKs (.zip)](https://github.com/KaykyFerro/Filmes/actions/runs/49711404863/artifacts/16960326568) | ZIP com os dois APKs de depuração (`mobileDebug` e `tvDebug`) |
-| Windows Desktop | [Baixar instalador (.zip)](https://github.com/KaykyFerro/Filmes/actions/runs/49711404863/artifacts/16960340450) | ZIP com o instalador MSI do CART3R |
+| Android Mobile + Android TV | [Baixar APKs (.zip)](https://github.com/KaykyFerro/Filmes/actions/runs/49716332074/artifacts/16961572312) | APKs `mobileDebug` e `tvDebug` com importação M3U e player HLS/MP4 |
+| Windows Desktop | [Baixar instalador (.zip)](https://github.com/KaykyFerro/Filmes/actions/runs/49716332074/artifacts/16962630973) | MSI com catálogo, capas e importação M3U; reprodução encaminhada ao VLC instalado |
 
-**Instalação Android:** extraia o ZIP e instale o APK correspondente ao dispositivo. Ative a instalação de aplicativos desta origem caso o Android solicite.
+**Android:** extraia o ZIP e instale o APK correspondente ao dispositivo. Abra a seção **Fontes**, informe uma URL M3U HTTPS autorizada e carregue a playlist. Escolha um item para abrir o player.
 
-**Instalação Windows:** extraia o ZIP e execute o arquivo MSI. O instalador Windows corrigido cria uma entrada no Menu Iniciar e um atalho na Área de Trabalho. Essa correção está na versão 0.2.1 e será publicada pelo próximo build de CI.
+**Windows:** extraia o ZIP e execute o MSI. Para reproduzir, instale o [VLC](https://www.videolan.org/vlc/), abra **Fontes**, importe a playlist e clique em **Assistir**. O VLC abre como aplicativo externo, não dentro da janela CART3R.
 
 > **Importante:** estes são artefatos de depuração, não builds release assinados para distribuição pública. Os artefatos do GitHub Actions expiram em **16/03/2027**. Para consultar outras execuções e builds futuros, acesse [GitHub Actions](https://github.com/KaykyFerro/Filmes/actions).
 
-[Ver execução CI #69](https://github.com/KaykyFerro/Filmes/actions/runs/49711404863)
+[Ver execução CI #76](https://github.com/KaykyFerro/Filmes/actions/runs/49716332074)
 
 </details>
 

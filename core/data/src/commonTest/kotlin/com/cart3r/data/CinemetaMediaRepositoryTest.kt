@@ -96,7 +96,7 @@ class CinemetaMediaRepositoryTest {
     fun newReleasesUsesYearCatalog() = runBlocking {
         val route = "catalog/series/year/genre=2026.json"
         val transport = FakeTransport(
-            route to json("""{"metas":[{"id":"tt026","type":"series","name":"Série 2026"}]}""")
+            route to json("""{"metas":[{"id":"tt026","type":"series","name":"Série 2026","releaseInfo":"2026"}]}""")
         )
 
         val results = CinemetaMediaRepository(transport).getCatalog(

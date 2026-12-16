@@ -1,30 +1,33 @@
-# Architecture & platform strategy
+# Arquitetura e estratégia multiplataforma
 
-## Shared core, separate shells
+## Estratégia de distribuição
 
-The product has three deliverables but one domain model:
-- Android Mobile APK: touch-first layouts and compact navigation.
-- Android TV APK: Leanback launcher entry, D-pad focus order, large typography and remote-friendly controls.
-- Desktop distribution: keyboard/mouse navigation and resizable wide layout.
+- Android Mobile: flavor `mobile`, navegação touch-first e barras compactas.
+- Android TV: flavor `tv`, launcher Leanback, alvos grandes, foco visível e ordem previsível de D-pad.
+- Desktop: Compose Desktop/JVM, janela redimensionável e navegação por teclado/mouse.
 
-The Android app detects TV capability for its initial shell. For production, split mobile and TV into product flavors or separate application modules so manifests, onboarding, signing and store delivery can differ without duplicating domain behavior.
+Os três alvos compartilham Domain e Data. A camada Presentation é adaptada por plataforma. O Android gera dois APKs distintos por flavor.
 
-## Bounded contexts
+## Camadas
 
-- Catalog: media identity, title, type, synopsis, artwork and genres.
-- Discovery: search, featured lists and categories.
-- Library: favorites and watchlist (planned).
-- Playback: playback source resolution, session and player state (planned; only authorized sources).
-- Identity: account/session (planned only if the provider contract requires it).
+1. **Domain:** Media, MediaId, MediaType e contratos de repositório sem dependência Android.
+2. **Application:** casos de uso sem UI e sem detalhes de rede.
+3. **Data:** DTOs, mapeadores, cache e adaptadores de provedores.
+4. **Platform:** HTTP, armazenamento local, player e integração de SO.
+5. **Presentation:** telas, estado de UI, navegação e acessibilidade.
 
-## Provider adapters
+## Limites dos provedores
 
-Each authorized source should implement a dedicated adapter behind MediaRepository or a narrower provider port. Keep provider DTOs out of Domain. Normalize IDs, image URLs, pagination, errors and language in Data. Add contract tests with sanitized fixtures. Never hardcode private keys or extract/republish credentials.
+Cada provedor autorizado deve ser implementado como adaptador isolado. DTOs do fornecedor não atravessam para Domain. Normalizar IDs, idiomas, paginação, metadados e erros. Aplicar timeout, cancelamento, rate limits e cache conforme contrato oficial.
 
-## UI rules
+## Player
 
-TV: all interactive elements must be focusable, have visible focused state and follow predictable D-pad order. Avoid touch-only gestures. Mobile: support back navigation, accessibility labels and compact layouts. Desktop: support window resizing, keyboard navigation and hover affordances.
+O player é uma fronteira própria. O Domain não deve conhecer IJK, Media3 ou ExoPlayer. A plataforma escolhe o motor compatível; o adaptador converte uma sessão de reprodução autorizada para o contrato interno. Não copiar bibliotecas nativas de terceiros diretamente do APK de referência.
 
-## Current limitations
+## Regras de UI
 
-The demo repository is local seed data only. No provider API is connected until the supplied APKs and legal access conditions are reviewed. Playback, account, favorites persistence, search UI, offline cache and release signing remain implementation tasks.
+TV: todos os controles devem ser alcançáveis pelo D-pad, mostrar foco e evitar gestos exclusivos de toque. Mobile: back navigation, alvos acessíveis e layouts compactos. Desktop: atalhos, foco de teclado, hover e redimensionamento.
+
+## Status
+
+Os módulos Domain/Data e as três shells de UI têm uma primeira implementação demonstrativa. Catálogo real, dados de provedor, reprodução, persistência, sincronização e testes de contrato dependem do contrato oficial/API autorizada.

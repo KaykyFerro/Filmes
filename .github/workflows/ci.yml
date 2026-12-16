@@ -31,6 +31,26 @@ jobs:
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
+      - name: Smoke test Cinemeta manifest and movie catalog
+        shell: bash
+        run: |
+          curl --fail --silent --show-error --retry 3 --retry-delay 2 \
+            https://v3-cinemeta.strem.io/manifest.json -o /tmp/cinemeta-manifest.json
+          curl --fail --silent --show-error --retry 3 --retry-delay 2 \
+            https://v3-cinemeta.strem.io/catalog/movie/top.json -o /tmp/cinemeta-catalog.json
+          python - <<'PY'
+          import json
+          with open("/tmp/cinemeta-manifest.json", encoding="utf-8") as f:
+              manifest = json.load(f)
+          assert "catalog" in manifest["resources"]
+          assert "meta" in manifest["resources"]
+          assert "movie" in manifest["types"] and "series" in manifest["types"]
+          with open("/tmp/cinemeta-catalog.json", encoding="utf-8") as f:
+              catalog = json.load(f)
+          assert isinstance(catalog.get("metas"), list)
+          print(f"Cinemeta OK: {manifest['name']} {manifest['version']}, {len(catalog['metas'])} movie items")
+          PY
+
       - name: Run Domain and Data tests
         run: gradle :core:domain:test :core:data:test
 

@@ -29,7 +29,16 @@ compose.desktop {
         nativeDistributions {
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi)
             packageName = "CART3R"
-            packageVersion = "0.2.0"
+            packageVersion = "0.2.1"
+
+            windows {
+                // Explicitly create both Start Menu and desktop entries.
+                shortcut = true
+                menuGroup = "CART3R"
+                // Keep this UUID unchanged in future releases so MSI upgrades
+                // recognize and replace the existing installation.
+                upgradeUuid = "95385dfc-2e7a-4043-b537-92772f2d5d17"
+            }
         }
     }
 }

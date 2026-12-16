@@ -205,7 +205,7 @@ class CinemetaMediaRepository(
                     id = episodeId,
                     title = episodeTitle,
                     season = video.intValue("season"),
-                    number = video.intValue("number"),
+                    number = video.intValue("episode") ?: video.intValue("number"),
                     released = video.stringValue("released"),
                     synopsis = video.stringValue("overview") ?: video.stringValue("description"),
                     thumbnailUrl = video.stringValue("thumbnail")

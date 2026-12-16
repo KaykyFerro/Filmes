@@ -1,47 +1,54 @@
-# Data provider integration plan
+# Integração de fontes de dados
 
-## Current status
+## Fonte implementada: Cinemeta
 
-No external catalog or playback provider is connected. The current local repository is demo data for validating layouts. The static APK review did not yield a stable, documented API contract that CART3R can safely consume.
+Cinemeta é um add-on oficial do ecossistema Stremio que oferece catálogo e metadados para filmes e séries. O manifesto em `https://v3-cinemeta.strem.io/manifest.json` declara recursos `catalog` e `meta`, além de tipos `movie` e `series`.
 
-## Required inputs before implementation
+Base URL: `https://v3-cinemeta.strem.io`
 
-For each provider, supply one of:
-- official API documentation and a test account/API key issued for this application;
-- source code that you own and are allowed to reuse;
-- a written integration contract from the service operator.
+Rotas usadas:
+- `GET /catalog/movie/top.json`
+- `GET /catalog/series/top.json`
+- `GET /catalog/{type}/top/search={encodedQuery}.json`
+- `GET /meta/{type}/{id}.json`
 
-Required technical details:
-- base URL and API version;
-- authentication flow and token renewal;
-- search, featured, detail, categories, seasons and episode endpoints;
-- pagination, locale and image URL behavior;
-- playback URL resolution and supported MIME types;
-- rate limits, cache rules and error semantics;
-- written confirmation that the account/app may consume and display the catalog and playback streams.
+O adaptador encontra-se em `core/data/.../CinemetaMediaRepository.kt`. O transporte HTTP:
+- exige HTTPS;
+- usa timeouts de conexão/leitura;
+- limita respostas a 5 MiB;
+- identifica status HTTP sem expor o corpo de erro;
+- recebe JSON e converte para o modelo Domain.
 
-Do not send passwords, personal cookies or session tokens in chat. Keep secrets in local properties or an approved secret store.
+Metadados normalizados: ID, título, tipo, sinopse, URL do pôster, imagem de fundo, ano e gêneros.
 
-## Adapter design
+**Limitação:** Cinemeta não declara o recurso `stream` no manifesto atual. Esta integração não fornece reprodução de vídeo, links HLS/DASH, nem acesso a catálogos de provedores fechados.
 
-Each provider should implement an isolated adapter in Data. Domain models must not expose provider-specific DTOs. Map provider fields into the normalized `Media`, `Season` and `Episode` entities. Use typed errors for unauthorized, expired session, rate limit, unavailable item and network failures.
+## O que foi encontrado nos APKs
 
-A provider adapter must include:
-- unit tests for DTO mapping;
-- contract tests using sanitized fixtures;
-- timeout, cancellation and retry policy;
-- pagination and duplicate-ID tests;
-- cache policy and invalidation tests;
-- explicit authorization/error handling.
+### UniTV (`com.global.unitviptv`)
 
-## Playback boundary
+A análise estática identificou nomes de operações internas para home, recomendações, busca por título/conteúdo, filtros de gênero, programas/detalhes e favoritos. Também aparecem operações de autenticação/terminal e inicialização de playback.
 
-Keep the player implementation separate from provider APIs. A provider resolves a playable session only after the service authorizes the current account and item. Use a supported Android media library for CART3R's own implementation; do not copy proprietary native libraries out of the reference APK. Never bypass DRM or entitlement checks.
+Esses nomes não constituem uma API pública: o backend usa configuração de servidor dinâmica e fluxos de sessão. O APK não contém um contrato estável com base URL pública, modelo de autenticação reutilizável e condições de acesso para um cliente de terceiros. Por isso, essas rotas não foram conectadas.
 
-## Platform behavior
+### FilmBR (`com.starshort.minishort`)
 
-- Android Mobile: touch controls, portrait/landscape and picture-in-picture only if the selected player and policy support it.
-- Android TV: D-pad focus, large controls, remote-friendly player overlays and safe playback lifecycle.
-- Desktop: keyboard shortcuts, resizable player and mouse controls.
+A inspeção encontrou o host `filmbr.i2s1n.com` e classes/telas relacionadas a filme, série, episódios, busca e downloads. A amostra inclui proteção/obfuscação e não revela um esquema público de endpoints de catálogo. O domínio sozinho não documenta como pedir dados, paginar, autenticar ou resolver reprodução.
 
-The three clients share the same catalog/domain model but have platform-specific presentation and player integration.
+Não foi implementado cliente especulativo para esse host. Requisições cegas contra rotas inferidas não são uma integração confiável e podem depender de sessão, assinatura, conta ou autorização.
+
+## Para adicionar fonte privada ao CART3R
+
+Forneça documentação do operador, endpoint de integração destinado a terceiros e credenciais próprias do CART3R. O adaptador deverá implementar:
+- base URL HTTPS oficial;
+- autenticação documentada e renovação de sessão;
+- contratos JSON e paginação;
+- mapeadores para `Media`, `Season` e `Episode`;
+- limites de taxa, cache, timeout, cancelamento e erros tipados;
+- testes de contrato com respostas sanitizadas.
+
+Não envie senha pessoal, cookie de sessão, token copiado de outro aplicativo ou credenciais privadas em commits. Não contorne DRM, verificação de assinatura, controles de conta ou restrições de playback.
+
+## Player separado
+
+A camada Domain não conhece um motor de reprodução. Quando houver fonte licenciada, implemente um adaptador específico para Android Mobile, Android TV e Desktop. A sessão precisa ser resolvida pelo provedor para a conta autorizada. Metadados e disponibilidade de stream são dados diferentes.

@@ -1,12 +1,16 @@
 name: CI
+
 on:
   push:
     branches: [main, develop, "feature/**"]
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  validate:
+  build-and-test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -14,8 +18,17 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
-      - name: Validate Gradle project
-        run: gradle tasks
-      - name: Run JVM tests
-        run: gradle :core:domain:allTests :core:data:allTests
+        with:
+          gradle-version: "8.9"
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Run domain and data tests
+        run: gradle :core:domain:test :core:data:test
+      - name: Build Android Mobile APK
+        run: gradle :app-android:assembleMobileDebug
+      - name: Build Android TV APK
+        run: gradle :app-android:assembleTvDebug
+      - name: Compile Desktop
+        run: gradle :app-desktop:compileKotlinJvm

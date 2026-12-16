@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.cart3r.data.repository.CinemetaMediaRepository
+import com.cart3r.domain.model.CatalogKind
 import com.cart3r.domain.model.Media
 import com.cart3r.domain.model.MediaType
 import kotlinx.coroutines.CancellationException
@@ -76,6 +77,8 @@ private fun Cart3rApp(isTv: Boolean) {
     val repository = remember { CinemetaMediaRepository() }
     var catalog by remember { mutableStateOf<List<Media>>(emptyList()) }
     var activeTab by rememberSaveable { mutableStateOf("Início") }
+    var selectedCatalog by rememberSaveable { mutableStateOf(CatalogKind.POPULAR) }
+    var selectedGenre by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -83,7 +86,7 @@ private fun Cart3rApp(isTv: Boolean) {
     var detailedMedia by remember { mutableStateOf<Media?>(null) }
     var isLoadingDetails by remember { mutableStateOf(false) }
 
-    LaunchedEffect(query, activeTab) {
+    LaunchedEffect(query, activeTab, selectedCatalog, selectedGenre) {
         if (activeTab == "Minha lista") {
             catalog = emptyList()
             errorMessage = null
@@ -100,12 +103,20 @@ private fun Cart3rApp(isTv: Boolean) {
                 "Séries" -> MediaType.SERIES
                 else -> null
             }
-            catalog = if (query.isBlank()) {
-                repository.getFeatured().let { items ->
-                    if (type == null) items else items.filter { it.type == type }
-                }
+            val genreOrYear = if (selectedCatalog == CatalogKind.NEW_RELEASES) {
+                java.time.Year.now().value.toString()
             } else {
+                selectedGenre
+            }
+            catalog = if (query.isNotBlank()) {
                 repository.search(query, type)
+            } else if (type != null) {
+                repository.getCatalog(type, selectedCatalog, genreOrYear)
+            } else if (selectedCatalog == CatalogKind.POPULAR && selectedGenre == null) {
+                repository.getFeatured()
+            } else {
+                listOf(MediaType.MOVIE, MediaType.SERIES)
+                    .flatMap { repository.getCatalog(it, selectedCatalog, genreOrYear) }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -144,6 +155,10 @@ private fun Cart3rApp(isTv: Boolean) {
                     onQueryChange = { query = it },
                     activeTab = activeTab,
                     onTabChange = { activeTab = it },
+                    selectedCatalog = selectedCatalog,
+                    onCatalogChange = { selectedCatalog = it },
+                    selectedGenre = selectedGenre,
+                    onGenreChange = { selectedGenre = it },
                     statusMessage = statusMessage(isLoading, errorMessage, activeTab),
                     onMediaClick = { selectedMedia = it }
                 )
@@ -198,6 +213,10 @@ private fun MobileHome(
     onQueryChange: (String) -> Unit,
     activeTab: String,
     onTabChange: (String) -> Unit,
+    selectedCatalog: CatalogKind,
+    onCatalogChange: (CatalogKind) -> Unit,
+    selectedGenre: String?,
+    onGenreChange: (String?) -> Unit,
     statusMessage: String?,
     onMediaClick: (Media) -> Unit
 ) {
@@ -239,6 +258,15 @@ private fun MobileHome(
                         Button(onClick = { onTabChange(tab) }) { Text(tab) }
                     }
                 }
+            }
+            item {
+                CatalogControls(
+                    kind = selectedCatalog,
+                    onKindChange = onCatalogChange,
+                    genre = selectedGenre,
+                    onGenreChange = onGenreChange,
+                    horizontalPadding = 18.dp
+                )
             }
             item {
                 Column(Modifier.padding(horizontal = 18.dp)) {
@@ -322,6 +350,15 @@ private fun TvHome(
             }
         }
         item {
+            CatalogControls(
+                kind = selectedCatalog,
+                onKindChange = onCatalogChange,
+                genre = selectedGenre,
+                onGenreChange = onGenreChange,
+                horizontalPadding = 0.dp
+            )
+        }
+        item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     if (activeTab == "Início") "Continue explorando" else activeTab,
@@ -336,6 +373,50 @@ private fun TvHome(
         }
         if (catalog.isEmpty() && statusMessage == null) {
             item { Text("Nenhum item nesta seção.", color = Color(0xFFABB6C7)) }
+        }
+    }
+}
+
+
+@Composable
+private fun CatalogControls(
+    kind: CatalogKind,
+    onKindChange: (CatalogKind) -> Unit,
+    genre: String?,
+    onGenreChange: (String?) -> Unit,
+    horizontalPadding: Dp
+) {
+    val kinds = listOf(
+        CatalogKind.POPULAR to "Populares",
+        CatalogKind.NEW_RELEASES to "Lançamentos",
+        CatalogKind.TOP_RATED to "Mais avaliados"
+    )
+    val genres = listOf(
+        "Action", "Adventure", "Animation", "Comedy", "Crime",
+        "Documentary", "Drama", "Family", "Fantasy", "Horror",
+        "Mystery", "Romance", "Sci-Fi", "Thriller"
+    )
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(kinds) { (value, label) ->
+                Button(onClick = { onKindChange(value) }) { Text(if (kind == value) "✓ $label" else label) }
+            }
+        }
+        if (kind != CatalogKind.NEW_RELEASES) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { Button(onClick = { onGenreChange(null) }) { Text(if (genre == null) "✓ Todos" else "Todos") } }
+                items(genres) { value ->
+                    Button(onClick = { onGenreChange(if (genre == value) null else value) }) {
+                        Text(if (genre == value) "✓ $value" else value)
+                    }
+                }
+            }
+        } else {
+            Text("Lançamentos de ${java.time.Year.now().value}", color = Color(0xFFABB6C7))
         }
     }
 }

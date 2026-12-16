@@ -17,7 +17,6 @@ kotlin {
                 implementation(compose.material3)
                 implementation(compose.ui)
                 implementation(compose.foundation)
-                implementation("io.coil-kt:coil-compose:2.7.0")
             }
         }
     }
@@ -30,7 +29,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi)
             packageName = "CART3R"
-            packageVersion = "0.3.0"
+            packageVersion = "0.3.1"
 
             windows {
                 shortcut = true

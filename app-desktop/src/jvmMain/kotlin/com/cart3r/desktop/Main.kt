@@ -1,6 +1,9 @@
 package com.cart3r.desktop
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,13 +21,22 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
-import coil.compose.AsyncImage
+import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URL
+import javax.imageio.ImageIO
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.cart3r.data.playlist.M3uPlaylistRepository
 import com.cart3r.data.playlist.PlaylistEntry
 import com.cart3r.data.repository.CinemetaMediaRepository
@@ -238,8 +250,8 @@ fun main() = application {
                             ) {
                                 Text("Detalhes", style = MaterialTheme.typography.titleLarge)
                                 if (!media.backdropUrl.isNullOrBlank()) {
-                                    AsyncImage(
-                                        model = media.backdropUrl,
+                                    RemotePoster(
+                                        url = media.backdropUrl,
                                         contentDescription = "Imagem de ${media.title}",
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxWidth().height(150.dp)
@@ -283,8 +295,8 @@ private fun DesktopMediaCard(media: Media, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             if (!media.posterUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = media.posterUrl,
+                RemotePoster(
+                    url = media.posterUrl,
                     contentDescription = "Pôster de ${media.title}",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.width(88.dp).height(126.dp)
@@ -310,6 +322,81 @@ private fun DesktopMediaCard(media: Media, onClick: () -> Unit) {
         }
     }
 }
+
+
+@Composable
+private fun RemotePoster(
+    url: String?,
+    contentDescription: String,
+    contentScale: ContentScale,
+    modifier: Modifier
+) {
+    val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = url) {
+        value = withContext(Dispatchers.IO) {
+            url?.let(::loadSecurePoster)
+        }
+    }
+
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap!!,
+            contentDescription = contentDescription,
+            contentScale = contentScale,
+            modifier = modifier
+        )
+    } else {
+        Surface(
+            modifier = modifier,
+            color = MaterialTheme.colorScheme.surfaceVariant
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text("CART3R", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+private fun loadSecurePoster(rawUrl: String): ImageBitmap? {
+    val uri = runCatching { URI(rawUrl) }.getOrNull() ?: return null
+    if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank()) return null
+
+    val connection = runCatching { URL(rawUrl).openConnection() as HttpURLConnection }.getOrNull()
+        ?: return null
+
+    return try {
+        connection.connectTimeout = 8_000
+        connection.readTimeout = 8_000
+        connection.instanceFollowRedirects = false
+        connection.setRequestProperty("User-Agent", "CART3R/0.3.1")
+        if (connection.responseCode !in 200..299) return null
+        val declaredLength = connection.contentLengthLong
+        if (declaredLength > MAX_POSTER_BYTES) return null
+
+        val output = ByteArrayOutputStream()
+        connection.inputStream.use { input ->
+            val buffer = ByteArray(8 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                if (output.size() + count > MAX_POSTER_BYTES) return null
+                output.write(buffer, 0, count)
+            }
+        }
+
+        val image = ImageIO.read(output.toByteArray().inputStream()) ?: return null
+        if (image.width <= 0 || image.height <= 0 || image.width.toLong() * image.height > MAX_POSTER_PIXELS) {
+            return null
+        }
+        image.toComposeImageBitmap()
+    } catch (_: Exception) {
+        null
+    } finally {
+        connection.disconnect()
+    }
+}
+
+private const val MAX_POSTER_BYTES = 4 * 1024 * 1024
+private const val MAX_POSTER_PIXELS = 20_000_000L
 
 private fun launchInVlc(streamUrl: String): String? {
     if (!streamUrl.startsWith("https://", ignoreCase = true)) {

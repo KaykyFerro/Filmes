@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import com.cart3r.data.repository.CinemetaMediaRepository
+import com.cart3r.domain.model.CatalogKind
 import com.cart3r.domain.model.Media
 import com.cart3r.domain.model.MediaType
 import kotlinx.coroutines.CancellationException
@@ -34,13 +35,15 @@ fun main() = application {
     var catalog by remember { mutableStateOf<List<Media>>(emptyList()) }
     var query by remember { mutableStateOf("") }
     var activeTab by remember { mutableStateOf("Início") }
+    var selectedCatalog by remember { mutableStateOf(CatalogKind.POPULAR) }
+    var selectedGenre by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<Media?>(null) }
     var selectedDetails by remember { mutableStateOf<Media?>(null) }
 
     Window(onCloseRequest = ::exitApplication, title = "CART3R Desktop") {
-        LaunchedEffect(query, activeTab) {
+        LaunchedEffect(query, activeTab, selectedCatalog, selectedGenre) {
             if (activeTab == "Minha lista") {
                 catalog = emptyList()
                 errorMessage = null
@@ -57,12 +60,20 @@ fun main() = application {
                     "Séries" -> MediaType.SERIES
                     else -> null
                 }
-                catalog = if (query.isBlank()) {
-                    repository.getFeatured().let { items ->
-                        if (type == null) items else items.filter { it.type == type }
-                    }
+                val genreOrYear = if (selectedCatalog == CatalogKind.NEW_RELEASES) {
+                    java.time.Year.now().value.toString()
                 } else {
+                    selectedGenre
+                }
+                catalog = if (query.isNotBlank()) {
                     repository.search(query, type)
+                } else if (type != null) {
+                    repository.getCatalog(type, selectedCatalog, genreOrYear)
+                } else if (selectedCatalog == CatalogKind.POPULAR && selectedGenre == null) {
+                    repository.getFeatured()
+                } else {
+                    listOf(MediaType.MOVIE, MediaType.SERIES)
+                        .flatMap { repository.getCatalog(it, selectedCatalog, genreOrYear) }
                 }
             } catch (cancelled: CancellationException) {
             throw cancelled
@@ -114,6 +125,28 @@ fun main() = application {
                             singleLine = true,
                             label = { Text("Buscar no catálogo") }
                         )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(
+                                CatalogKind.POPULAR to "Populares",
+                                CatalogKind.NEW_RELEASES to "Lançamentos",
+                                CatalogKind.TOP_RATED to "Mais avaliados"
+                            ).forEach { (kind, label) ->
+                                Button(onClick = { selectedCatalog = kind }) {
+                                    Text(if (selectedCatalog == kind) "✓ $label" else label)
+                                }
+                            }
+                        }
+                        if (selectedCatalog != CatalogKind.NEW_RELEASES) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("Action", "Comedy", "Crime", "Drama", "Fantasy", "Horror", "Mystery", "Romance", "Sci-Fi").forEach { genre ->
+                                    Button(onClick = { selectedGenre = if (selectedGenre == genre) null else genre }) {
+                                        Text(if (selectedGenre == genre) "✓ $genre" else genre)
+                                    }
+                                }
+                            }
+                        } else {
+                            Text("Lançamentos de ${java.time.Year.now().value}")
+                        }
                         val status = when {
                             isLoading -> "Consultando Cinemeta…"
                             errorMessage != null -> "Falha ao consultar Cinemeta: $errorMessage"

@@ -74,6 +74,4 @@ jobs:
         with:
           name: cart3r-desktop-windows
           if-no-files-found: error
-          path: |
-            app-desktop/build/compose/binaries/main/msi/*.msi
-            app-desktop/build/compose/binaries/main/exe/*.exe
+          path: app-desktop/build/compose/binaries/main/msi/*.msi

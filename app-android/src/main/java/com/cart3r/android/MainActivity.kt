@@ -169,6 +169,10 @@ private fun Cart3rApp(isTv: Boolean) {
                     onQueryChange = { query = it },
                     activeTab = activeTab,
                     onTabChange = { activeTab = it },
+                    selectedCatalog = selectedCatalog,
+                    onCatalogChange = { selectedCatalog = it },
+                    selectedGenre = selectedGenre,
+                    onGenreChange = { selectedGenre = it },
                     statusMessage = statusMessage(isLoading, errorMessage, activeTab),
                     onMediaClick = { selectedMedia = it }
                 )
@@ -330,6 +334,10 @@ private fun TvHome(
     onQueryChange: (String) -> Unit,
     activeTab: String,
     onTabChange: (String) -> Unit,
+    selectedCatalog: CatalogKind,
+    onCatalogChange: (CatalogKind) -> Unit,
+    selectedGenre: String?,
+    onGenreChange: (String?) -> Unit,
     statusMessage: String?,
     onMediaClick: (Media) -> Unit
 ) {

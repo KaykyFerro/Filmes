@@ -385,7 +385,7 @@ private fun TvHome(
     statusMessage: String?,
     onMediaClick: (Media) -> Unit
 ) {
-    val tabs = listOf("Início", "Filmes", "Séries", "Minha lista")
+    val tabs = listOf("Início", "Filmes", "Séries", "Minha lista", "Fontes")
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),

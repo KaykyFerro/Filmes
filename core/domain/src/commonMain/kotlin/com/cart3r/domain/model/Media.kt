@@ -14,7 +14,13 @@ data class Media(
     val posterUrl: String?,
     val backdropUrl: String?,
     val releaseYear: Int?,
-    val genres: List<String>
+    val genres: List<String>,
+    val rating: Double? = null,
+    val directors: List<String> = emptyList(),
+    val cast: List<String> = emptyList(),
+    val runtime: String? = null,
+    val country: String? = null,
+    val episodes: List<MediaEpisode> = emptyList()
 ) {
     init { require(title.isNotBlank()) { "Media title cannot be blank" } }
 }

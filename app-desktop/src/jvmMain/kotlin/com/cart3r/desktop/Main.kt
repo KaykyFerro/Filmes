@@ -26,6 +26,7 @@ import androidx.compose.ui.window.application
 import com.cart3r.data.repository.CinemetaMediaRepository
 import com.cart3r.domain.model.Media
 import com.cart3r.domain.model.MediaType
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 fun main() = application {
@@ -63,7 +64,9 @@ fun main() = application {
                 } else {
                     repository.search(query, type)
                 }
-            } catch (error: Exception) {
+            } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
                 catalog = emptyList()
                 errorMessage = error.message ?: "Não foi possível consultar o catálogo."
             } finally {
@@ -76,6 +79,8 @@ fun main() = application {
             selectedDetails = item
             try {
                 selectedDetails = repository.getById(item.id) ?: item
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 selectedDetails = item
             }

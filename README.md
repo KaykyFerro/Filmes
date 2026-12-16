@@ -1,49 +1,42 @@
-# UniTV Windows
+# UniTV Windows Native
 
-Lançador Windows de arquivo único para executar o APK original do UniTV Free dentro do BlueStacks. O instalador/lançador incorpora o APK no executável, instala-se no perfil do usuário, cria atalhos e automatiza a instalação/abertura do pacote no Android runtime.
+Projeto de investigação para um cliente **nativo de Windows** do UniTV Free.
 
-> **Isto não converte o aplicativo Android em código nativo Windows.** O UniTV continua sendo o APK original e é executado no BlueStacks. O BlueStacks é um runtime de terceiros e deve ser instalado separadamente a partir do site oficial.
+> **Estado atual: bloqueado na integração do serviço.** O APK fornecido é Android e protegido. Este repositório não contém nem anuncia um EXE funcional do UniTV. O lançador anterior que chamava BlueStacks foi removido porque não atendia ao requisito de executar sem Android.
 
-## Requisitos
+## O que foi confirmado no APK 5.9.0
 
-- Windows 10/11 x64.
-- BlueStacks 5 instalado.
-- Uma instância Android 13 (Beta) com ABI personalizada **ARM 64-bit**. O APK traz bibliotecas ARM64 e ARMv7; uma instância sem ABI ARM não executará essas bibliotecas nativas.
-- Virtualização de hardware habilitada no firmware/Windows.
+- Pacote: `com.integration.unitvsiptv`
+- Launcher: `com.interactive.brasiliptv.ui.activity.WelcomeActivity`
+- SHA-256 do arquivo analisado: `a35e4ef9494b1241686f86afdc83deefa0ef6bce874bab946db015cdf5f2bb16`
+- 90 caminhos de API aparecem nas strings do APK.
+- O DEX declara apenas sete classes do wrapper SecNeo; a lógica de negócio não está disponível como código Java/Kotlin normal recompilável.
+- A base das rotas é dinâmica: `{agreement}://{ip}/api/...`. O APK contém campos como `appApi.dns`, `appApi.host_ip`, `appApi.scheme` e `appApi.session`.
+- A reprodução referencia IJKPlayer, FFmpeg, CDN/PCDN e `libranger-jni.so`.
+- As bibliotecas nativas empacotadas são ARM64 e ARMv7.
 
-A documentação oficial do BlueStacks descreve a seleção de Android 13 (Beta) e ABI personalizada ARM 64-bit:
-https://support.bluestacks.com/hc/pt-br/articles/360058929011-O-que-é-Application-Binary-Interface-ABI-no-BlueStacks-5
+Veja [REVERSE-ENGINEERING.md](REVERSE-ENGINEERING.md) para os detalhes, as rotas identificadas e os limites da análise.
 
-Download oficial do BlueStacks:
-https://www.bluestacks.com/download.html
+## O que falta para um cliente Windows real
 
-## Uso
+O cliente pode ser escrito para Windows sem executar Android, mas precisa de uma interface autorizada com o serviço. A análise estática não revela a especificação completa de:
 
-1. Instale o BlueStacks 5 pelo site oficial.
-2. No Multi-instance Manager, crie uma instância Android 13 (Beta), selecione ABI personalizada ARM 64-bit e conclua o download.
-3. Execute UniTV.exe.
-4. Na primeira execução, o lançador instala-se em %LOCALAPPDATA%\Programs\UniTVWindows, extrai o APK embutido, cria atalhos no Desktop e no Menu Iniciar, instala o aplicativo no BlueStacks e abre o UniTV.
-5. Nas próximas execuções, use o atalho **UniTV**.
+1. Descoberta do host/base URL e regras de failover.
+2. Autenticação de cliente Windows, sessão e assinatura das requisições.
+3. Payloads e esquemas de resposta completos para catálogo, temporadas e episódios.
+4. URLs de reprodução, licenças de mídia, headers e política de renovação.
+5. Regras de autorização, dispositivos e telas simultâneas.
 
-O programa não altera o APK, não modifica o wrapper de proteção, não oculta o ambiente virtualizado, não contorna DRM/autenticação e não extrai nem injeta credenciais.
+Esses contratos precisam vir do fornecedor ou de documentação/SDK autorizado. Não serão inventados nem obtidos removendo SecNeo, contornando autenticação, DRM ou verificações de integridade.
 
-## APK
+## Arquitetura proposta quando houver contrato autorizado
 
-O arquivo assets/Unitv.apk é deliberadamente excluído do Git. O executável de distribuição é construído localmente a partir do APK fornecido, evitando publicar o binário proprietário no repositório público.
+- **Interface:** WinUI 3 ou WPF.
+- **Aplicação:** catálogo, busca, detalhes, favoritos e histórico.
+- **Integração:** adaptador HTTP para os endpoints oficialmente autorizados.
+- **Player:** Media Foundation ou libmpv integrada à janela.
+- **Distribuição:** um instalador Windows `.exe`, sem APK, ADB, BlueStacks, Android ou ZIP.
 
-SHA-256 validado do APK fornecido:
+## Como está o repositório
 
-a35e4ef9494b1241686f86afdc83deefa0ef6bce874bab946db015cdf5f2bb16
-
-Para compilar a partir do código-fonte, coloque o APK validado em assets/Unitv.apk e execute .\build.ps1 em PowerShell com Go instalado.
-
-## Limitações
-
-- Não é um port nativo; a janela do player continua sendo fornecida pelo BlueStacks.
-- A primeira execução exige o BlueStacks e a instância ARM64 configurada.
-- O aplicativo pode exigir conta, ativação, configuração ou disponibilidade do próprio serviço. O lançador não contorna esses requisitos.
-- Compatibilidade de login, catálogo e reprodução precisa ser validada no Windows real com o serviço online. A compilação do lançador não comprova que o serviço do UniTV esteja operacional.
-
-## Desinstalação
-
-Execute UniTV.exe --uninstall a partir do terminal para remover o lançador e seus atalhos. A instância BlueStacks e os dados do app não são removidos.
+Este repositório contém a análise técnica e a especificação do cliente nativo. Não há build de distribuição enquanto a integração do serviço não puder ser implementada e testada de ponta a ponta.

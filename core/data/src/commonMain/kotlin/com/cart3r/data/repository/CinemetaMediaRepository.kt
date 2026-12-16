@@ -3,6 +3,7 @@ package com.cart3r.data.repository
 import com.cart3r.data.http.JsonTransport
 import com.cart3r.data.http.ProviderHttpException
 import com.cart3r.data.http.UrlConnectionJsonTransport
+import com.cart3r.domain.model.CatalogKind
 import com.cart3r.domain.model.Media
 import com.cart3r.domain.model.MediaId
 import com.cart3r.domain.model.MediaType
@@ -31,7 +32,23 @@ class CinemetaMediaRepository(
     private val metaCache = ConcurrentHashMap<String, CacheEntry<Media?>>()
 
     override suspend fun getFeatured(): List<Media> = withContext(Dispatchers.IO) {
-        loadBothTypes { type -> fetchCatalog(type, null) }
+        loadBothTypes { type -> fetchCatalog(type, CatalogKind.POPULAR, null, null, 0) }
+    }
+
+    override suspend fun getCatalog(
+        type: MediaType,
+        kind: CatalogKind,
+        genreOrYear: String?,
+        skip: Int
+    ): List<Media> = withContext(Dispatchers.IO) {
+        require(skip >= 0) { "skip cannot be negative" }
+        val catalogType = type.apiType
+        val extraValue = if (kind == CatalogKind.NEW_RELEASES) {
+            genreOrYear ?: java.time.Year.now().value.toString()
+        } else {
+            genreOrYear
+        }
+        fetchCatalog(catalogType, kind, null, extraValue, skip)
     }
 
     override suspend fun search(query: String, type: MediaType?): List<Media> {
@@ -40,9 +57,11 @@ class CinemetaMediaRepository(
 
         return withContext(Dispatchers.IO) {
             when (type) {
-                MediaType.MOVIE -> fetchCatalog("movie", normalized)
-                MediaType.SERIES -> fetchCatalog("series", normalized)
-                null -> loadBothTypes { mediaType -> fetchCatalog(mediaType, normalized) }
+                MediaType.MOVIE -> fetchCatalog("movie", CatalogKind.POPULAR, normalized, null, 0)
+                MediaType.SERIES -> fetchCatalog("series", CatalogKind.POPULAR, normalized, null, 0)
+                null -> loadBothTypes { mediaType ->
+                    fetchCatalog(mediaType, CatalogKind.POPULAR, normalized, null, 0)
+                }
             }
         }
     }
@@ -63,14 +82,29 @@ class CinemetaMediaRepository(
             .distinctBy { it.id.value }
     }
 
-    private fun fetchCatalog(type: String, query: String?): List<Media> {
+    private fun fetchCatalog(
+        type: String,
+        kind: CatalogKind,
+        query: String?,
+        genreOrYear: String?,
+        skip: Int
+    ): List<Media> {
         val path = buildString {
             append("catalog/")
             append(type)
-            append("/top")
+            append("/")
+            append(kind.providerCatalogId)
             if (!query.isNullOrBlank()) {
                 append("/search=")
                 append(encodePathSegment(query))
+            }
+            if (!genreOrYear.isNullOrBlank()) {
+                append("/genre=")
+                append(encodePathSegment(genreOrYear))
+            }
+            if (skip > 0) {
+                append("/skip=")
+                append(skip)
             }
             append(".json")
         }
@@ -107,6 +141,12 @@ class CinemetaMediaRepository(
         metaCache[path] = CacheEntry(System.currentTimeMillis() + DETAIL_CACHE_MS, result)
         return result
     }
+
+    private val MediaType.apiType: String
+        get() = when (this) {
+            MediaType.MOVIE -> "movie"
+            MediaType.SERIES -> "series"
+        }
 
     private fun JsonObject.toMedia(fallbackType: String): Media? {
         val id = stringValue("id") ?: return null

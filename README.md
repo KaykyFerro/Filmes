@@ -1,131 +1,49 @@
-# CART3R
+# UniTV Windows
 
-Plataforma de catálogo multimídia com experiências separadas para Android Mobile, Android TV e Desktop.
+Lançador Windows de arquivo único para executar o APK original do UniTV Free dentro do BlueStacks. O instalador/lançador incorpora o APK no executável, instala-se no perfil do usuário, cria atalhos e automatiza a instalação/abertura do pacote no Android runtime.
 
-## Plataformas
+> **Isto não converte o aplicativo Android em código nativo Windows.** O UniTV continua sendo o APK original e é executado no BlueStacks. O BlueStacks é um runtime de terceiros e deve ser instalado separadamente a partir do site oficial.
 
-| Distribuição | Build variant / target | Experiência |
-|---|---|---|
-| Android Mobile | `mobileDebug` / `mobileRelease` | Navegação por toque, busca e catálogo |
-| Android TV | `tvDebug` / `tvRelease` | Navegação por controle remoto, foco e layout 10-foot |
-| Desktop | Compose Desktop / JVM | Janela redimensionável, mouse e teclado |
+## Requisitos
 
-O Android usa `minSdk 26`. Mobile e TV são flavors independentes do mesmo módulo Android; domínio e contratos de dados são compartilhados. Desktop é um alvo JVM separado.
+- Windows 10/11 x64.
+- BlueStacks 5 instalado.
+- Uma instância Android 13 (Beta) com ABI personalizada **ARM 64-bit**. O APK traz bibliotecas ARM64 e ARMv7; uma instância sem ABI ARM não executará essas bibliotecas nativas.
+- Virtualização de hardware habilitada no firmware/Windows.
 
-## Downloads
+A documentação oficial do BlueStacks descreve a seleção de Android 13 (Beta) e ABI personalizada ARM 64-bit:
+https://support.bluestacks.com/hc/pt-br/articles/360058929011-O-que-é-Application-Binary-Interface-ABI-no-BlueStacks-5
 
-<details>
-<summary><strong>Build com player e fontes M3U · CI #76 · 16/12/2026</strong></summary>
+Download oficial do BlueStacks:
+https://www.bluestacks.com/download.html
 
-Os pacotes abaixo foram gerados a partir do commit `2c09bc9688563f8b9aae505729f726e84a8696e5`. O job Android concluiu com sucesso (testes, Mobile APK, TV APK e compilação Desktop). O instalador Windows também foi empacotado e enviado como artefato.
+## Uso
 
-| Plataforma | Download | Conteúdo |
-|---|---|---|
-| Android Mobile + Android TV | [Baixar APKs (.zip)](https://github.com/KaykyFerro/Filmes/actions/runs/49716332074/artifacts/16961572312) | APKs `mobileDebug` e `tvDebug` com importação M3U e player HLS/MP4 |
-| Windows Desktop | [Baixar instalador (.zip)](https://github.com/KaykyFerro/Filmes/actions/runs/49716332074/artifacts/16962630973) | MSI com catálogo, capas e importação M3U; reprodução encaminhada ao VLC instalado |
+1. Instale o BlueStacks 5 pelo site oficial.
+2. No Multi-instance Manager, crie uma instância Android 13 (Beta), selecione ABI personalizada ARM 64-bit e conclua o download.
+3. Execute UniTV.exe.
+4. Na primeira execução, o lançador instala-se em %LOCALAPPDATA%\Programs\UniTVWindows, extrai o APK embutido, cria atalhos no Desktop e no Menu Iniciar, instala o aplicativo no BlueStacks e abre o UniTV.
+5. Nas próximas execuções, use o atalho **UniTV**.
 
-**Android:** extraia o ZIP e instale o APK correspondente ao dispositivo. Abra a seção **Fontes**, informe uma URL M3U HTTPS autorizada e carregue a playlist. Escolha um item para abrir o player.
+O programa não altera o APK, não modifica o wrapper de proteção, não oculta o ambiente virtualizado, não contorna DRM/autenticação e não extrai nem injeta credenciais.
 
-**Windows:** extraia o ZIP e execute o MSI. Para reproduzir, instale o [VLC](https://www.videolan.org/vlc/), abra **Fontes**, importe a playlist e clique em **Assistir**. O VLC abre como aplicativo externo, não dentro da janela CART3R.
+## APK
 
-> **Importante:** estes são artefatos de depuração, não builds release assinados para distribuição pública. Os artefatos do GitHub Actions expiram em **16/03/2027**. Para consultar outras execuções e builds futuros, acesse [GitHub Actions](https://github.com/KaykyFerro/Filmes/actions).
+O arquivo assets/Unitv.apk é deliberadamente excluído do Git. O executável de distribuição é construído localmente a partir do APK fornecido, evitando publicar o binário proprietário no repositório público.
 
-[Ver execução CI #76](https://github.com/KaykyFerro/Filmes/actions/runs/49716332074)
+SHA-256 validado do APK fornecido:
 
-</details>
+a35e4ef9494b1241686f86afdc83deefa0ef6bce874bab946db015cdf5f2bb16
 
-## Fontes de vídeo e reprodução
+Para compilar a partir do código-fonte, coloque o APK validado em assets/Unitv.apk e execute .\build.ps1 em PowerShell com Go instalado.
 
-A versão 0.3.1 adiciona a seção **Fontes** para importar uma playlist M3U fornecida pelo usuário:
-- Carregamento de playlist M3U por URL HTTPS.
-- Leitura de `#EXTINF`, título, grupo/categoria e logotipo.
-- Limite de 5 MB, timeouts de conexão/leitura, redirecionamentos HTTPS limitados e remoção de streams duplicados.
-- Apenas URLs HTTPS são aceitas para evitar downgrade para tráfego sem criptografia.
-- Android Mobile e Android TV usam Media3 1.6.1/ExoPlayer com interface de reprodução integrada, suporte a HLS e formatos progressivos compatíveis. A versão 1.6.1 foi escolhida para manter a compatibilidade com o compileSdk 35 configurado no projeto.
-- Windows Desktop abre a URL no VLC instalado no computador. O VLC é um pré-requisito separado; o instalador CART3R não distribui as bibliotecas nativas do VLC.
+## Limitações
 
-A playlist precisa ser fornecida por um serviço ao qual o usuário tenha acesso autorizado. Essa integração é um formato de fonte genérico, **não uma implementação das APIs privadas da UniTV ou do FilmBR**. Os APKs analisados não forneceram documentação pública suficiente para confirmar os contratos dos seus backends. O CART3R não contorna autenticação, DRM ou controles de acesso.
+- Não é um port nativo; a janela do player continua sendo fornecida pelo BlueStacks.
+- A primeira execução exige o BlueStacks e a instância ARM64 configurada.
+- O aplicativo pode exigir conta, ativação, configuração ou disponibilidade do próprio serviço. O lançador não contorna esses requisitos.
+- Compatibilidade de login, catálogo e reprodução precisa ser validada no Windows real com o serviço online. A compilação do lançador não comprova que o serviço do UniTV esteja operacional.
 
-## Fonte de dados conectada
+## Desinstalação
 
-O adaptador `CinemetaMediaRepository` já consulta o catálogo público do Cinemeta:
-- Destaques de filmes e séries.
-- Busca remota por título.
-- Metadados detalhados por ID.
-- Sinopse, ano, gêneros, pôster e imagem de fundo.
-- Nota IMDb, direção, elenco, duração, país e episódios quando fornecidos pelo catálogo.
-- Filtros de populares, lançamentos, avaliação e gênero.
-- Normalização para o modelo interno `Media`.
-
-O aplicativo Android Mobile/TV e o Desktop já usam essa fonte em vez do repositório demonstrativo. As consultas são feitas por HTTPS, com limites de timeout e tamanho de resposta. O catálogo é metadado, não fonte de reprodução.
-
-Cinemeta publica recursos `catalog` e `meta`; o manifesto atual não declara `stream`. Por isso, CART3R não inventa URL de vídeo nem tenta extrair streams do catálogo.
-
-## Arquitetura
-
-- **Domain:** entidades, value objects, regras e contratos de repositório.
-- **Application:** casos de uso e orquestração.
-- **Data:** normalização de respostas JSON e adaptadores dos provedores.
-- **Platform:** rede, armazenamento e integração específica de cada sistema.
-- **Presentation:** interfaces específicas de Mobile, TV e Desktop.
-
-## Estado real da implementação
-
-Implementado:
-- módulos Domain e Data compartilhados;
-- adaptador HTTP JSON por HTTPS;
-- integração Cinemeta para catálogo, busca e detalhes;
-- testes unitários com respostas simuladas e testes de mapeamento;
-- flavors Android Mobile e Android TV;
-- UI adaptada a toque e D-pad;
-- consulta online e pesquisa remota nas duas experiências Android;
-- Desktop com consulta online, busca e painel de detalhes;
-- workflow de CI.
-
-Ainda não implementado:
-- endpoints privados do UniTV/FilmBR;
-- autenticação de provedor ou API key privada;
-- temporada/episódios detalhados além do que o catálogo fornece;
-- player e streams licenciados;
-- favoritos/histórico persistentes;
-- sincronização entre dispositivos;
-- builds release assinados.
-
-O repositório mantém o catálogo de demonstração para testes locais, mas ele não é usado como fonte principal na UI atual.
-
-## APKs de referência analisados
-
-Consulte [docs/APK-ANALYSIS.md](docs/APK-ANALYSIS.md). O `unitvbox.apk` é o pacote que se identifica como `com.global.unitviptv`. O arquivo chamado `Unitv_v4.14.1...` identifica-se como Cinegato no manifesto. FilmBR apresenta recursos de vídeo e filme/série, mas não expõe um contrato de API pública documentado.
-
-## Build local
-
-Requisitos:
-- JDK 17
-- Android SDK Platform 35 e Build Tools 35.0.0
-- Gradle 8.9 (o projeto ainda não inclui Gradle Wrapper)
-- Android Studio recente, opcional para abrir e depurar o projeto
-
-Com Gradle 8.9 instalado:
-
-```bash
-gradle :core:domain:test :core:data:test
-gradle :app-android:assembleMobileDebug
-gradle :app-android:assembleTvDebug
-gradle :app-desktop:compileKotlinJvm
-```
-
-Saídas Android:
-- `app-android/build/outputs/apk/mobile/debug/`
-- `app-android/build/outputs/apk/tv/debug/`
-
-Release:
-- `gradle :app-android:assembleMobileRelease`
-- `gradle :app-android:assembleTvRelease`
-- `gradle :app-android:bundleMobileRelease`
-- `gradle :app-android:bundleTvRelease`
-
-Configure assinatura localmente antes de distribuir builds release. Não adicione keystore, senhas, tokens ou certificados ao Git.
-
-## Segurança
-
-O aplicativo Android permite somente HTTPS (`usesCleartextTraffic=false`) e não herda permissões invasivas dos APKs analisados. O adaptador Cinemeta não pede senha ou token. Para provedores que exigem credenciais, use credenciais emitidas para o CART3R e guarde-as fora do Git.
+Execute UniTV.exe --uninstall a partir do terminal para remover o lançador e seus atalhos. A instância BlueStacks e os dados do app não são removidos.
